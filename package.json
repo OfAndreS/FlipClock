@@ -1,0 +1,67 @@
+{
+  "name": "flipclock",
+  "version": "2.0.0",
+  "description": "FlipClock — Minimalist 3D Flip Timer, Pomodoro & Analytics app with Liquid Glass UI and GitHub Gist Sync",
+  "main": "dist-electron/main.cjs",
+  "author": "Andre",
+  "license": "MIT",
+  "scripts": {
+    "dev": "vite",
+    "dev:electron": "concurrently -k \"vite\" \"wait-on http://localhost:5173 && npm run build:electron && ELECTRON_USE_DEV_SERVER=1 electron . --gtk-version=3 --ozone-platform-hint=auto\"",
+    "build:electron": "tsc -p tsconfig.electron.json && node scripts/rename-cjs.mjs",
+    "build:renderer": "tsc -p tsconfig.json --noEmit && vite build",
+    "build": "npm run build:renderer && npm run build:electron",
+    "start": "npm run build && electron . --gtk-version=3 --ozone-platform-hint=auto",
+    "dist:linux": "npm run build && electron-builder --linux AppImage deb",
+    "dist:win": "npm run build && electron-builder --win nsis portable"
+  },
+  "dependencies": {
+    "lucide-react": "^0.511.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "@vitejs/plugin-react": "^4.5.0",
+    "concurrently": "^9.1.2",
+    "electron": "^36.2.0",
+    "electron-builder": "^26.0.12",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.5",
+    "wait-on": "^8.0.3"
+  },
+  "build": {
+    "appId": "com.andre.flipclock",
+    "productName": "FlipClock",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "dist-electron/**/*",
+      "assets/**/*"
+    ],
+    "linux": {
+      "category": "Utility",
+      "icon": "assets/icon.png",
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "synopsis": "3D Flip Clock Timer, Pomodoro & Focus Analytics"
+    },
+    "win": {
+      "icon": "assets/icon.png",
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    }
+  }
+}

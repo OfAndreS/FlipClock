@@ -1,0 +1,345 @@
+.cs-theme {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  padding: 2px 12px;
+}
+
+.cs-sculpture {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  cursor: pointer;
+  user-select: none;
+  padding-top: 8px;
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.cs-sculpture:active {
+  transform: scale(0.985);
+}
+
+/* Polished Stainless Chrome Top Crossbar */
+.cs-crossbar {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  width: 240px;
+  height: 11px;
+  margin-bottom: -2px;
+}
+
+.cs-sculpture--six .cs-crossbar {
+  width: 344px;
+}
+
+.cs-crossbar-rod {
+  flex: 1;
+  height: 9px;
+  background: linear-gradient(
+    180deg,
+    #f6f9fc 0%,
+    #b7c0ca 28%,
+    #454c56 54%,
+    #dce4ed 82%,
+    #666f7a 100%
+  );
+  border-radius: 3px;
+  box-shadow:
+    0 4px 10px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+.cs-crossbar-cap {
+  width: 6px;
+  height: 11px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #ffffff 0%, #6d7682 55%, #cdd6e0 100%);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+}
+
+/* Horizontal Assembly: Left Pack | Chrome Pillar | Right Pack (+ optional Seconds) */
+.cs-body-row {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cs-pack-wrapper {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+/* Hanging Chrome Link Pin */
+.cs-hanger {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  height: 16px;
+  justify-content: center;
+}
+
+.cs-ring {
+  width: 7px;
+  height: 14px;
+  border-radius: 99px;
+  border: 2px solid #cfd8e3;
+  background: transparent;
+  box-shadow:
+    0 2px 4px rgba(0, 0, 0, 0.6),
+    inset 0 0 2px rgba(255, 255, 255, 0.7);
+}
+
+/* Exposed Matte Black Mechanical Flip Blade Pack */
+.cs-blade-pack {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 5px 7px;
+  border-radius: 9px;
+  background: linear-gradient(180deg, #121316 0%, #090a0c 50%, #111216 100%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow:
+    0 18px 34px rgba(0, 0, 0, 0.65),
+    0 4px 10px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+/* Stacked card ridges at top and bottom of mechanical pack */
+.cs-pack-stack {
+  height: 4px;
+  margin: 0 2px;
+  border-radius: 2px;
+  background: repeating-linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.14) 0px,
+    rgba(255, 255, 255, 0.14) 1px,
+    rgba(0, 0, 0, 0.85) 1px,
+    rgba(0, 0, 0, 0.85) 2px
+  );
+  opacity: 0.6;
+}
+
+.cs-pack-stack--top {
+  margin-bottom: 3px;
+}
+
+.cs-pack-stack--bottom {
+  margin-top: 3px;
+}
+
+.cs-pack-digits {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.cs-corner-mark {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  z-index: 9;
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: rgba(236, 240, 246, 0.58);
+  pointer-events: none;
+}
+
+/* Chrome Stand FlipDigit styling: sleek tall architectural numerals */
+.cs-digit {
+  --digit-w: clamp(46px, min(11vw, 22vh), 70px);
+  --digit-h: clamp(78px, min(18vw, 35vh), 116px);
+  --digit-font: clamp(50px, min(12vw, 24vh), 76px);
+  --digit-radius: 4px;
+  --digit-weight: 400;
+  --digit-tracking: -0.04em;
+  --tile-top-bg: #121316;
+  --tile-bottom-bg: #0c0d10;
+  --digit-ink: #eef2f6;
+  box-shadow: none;
+}
+
+.cs-sculpture--six .cs-digit {
+  --digit-w: clamp(36px, min(8.6vw, 18vh), 54px);
+  --digit-h: clamp(64px, min(14.5vw, 28vh), 92px);
+  --digit-font: clamp(38px, min(9.5vw, 19vh), 60px);
+}
+
+.cs-digit .flip-half--top,
+.cs-digit .flip-flap--top {
+  background: linear-gradient(180deg, #1a1c20 0%, #101114 100%);
+  border: none;
+  box-shadow: none;
+}
+
+.cs-digit .flip-half--bottom,
+.cs-digit .flip-flap--bottom {
+  background: linear-gradient(180deg, #0b0c0e 0%, #14161a 100%);
+  border: none;
+  box-shadow: none;
+}
+
+.cs-digit .flip-pin {
+  display: none;
+}
+
+/* Central Chrome Pillar + Axles */
+.cs-pillar-zone {
+  position: relative;
+  display: flex;
+  align-items: center;
+  margin-top: -12px;
+  margin-bottom: -14px;
+  z-index: 4;
+}
+
+.cs-pillar {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.cs-pillar-cap {
+  width: 30px;
+  height: 10px;
+  border-radius: 3px 3px 1px 1px;
+  background: linear-gradient(
+    90deg,
+    #353c45 0%,
+    #e9f0f7 24%,
+    #707a87 46%,
+    #ffffff 66%,
+    #4c5460 84%,
+    #b6c0cb 100%
+  );
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.55);
+}
+
+.cs-pillar-shaft {
+  width: 24px;
+  height: 146px;
+  background: linear-gradient(
+    90deg,
+    #1f242b 0%,
+    #7b8694 14%,
+    #f6fafe 30%,
+    #525b67 48%,
+    #dce6f0 68%,
+    #ffffff 78%,
+    #373e48 92%,
+    #8c97a6 100%
+  );
+  box-shadow:
+    -6px 0 14px rgba(0, 0, 0, 0.55),
+    6px 0 14px rgba(0, 0, 0, 0.55);
+}
+
+.cs-sculpture--six .cs-pillar-shaft {
+  height: 122px;
+}
+
+.cs-axle {
+  width: 9px;
+  height: 22px;
+  background: linear-gradient(180deg, #2b3038 0%, #cfd8e2 45%, #16191e 100%);
+  border-radius: 2px;
+  box-shadow: 0 3px 6px rgba(0, 0, 0, 0.6);
+}
+
+.cs-connector-pin {
+  width: 10px;
+  height: 12px;
+  margin-top: 14px;
+  background: linear-gradient(180deg, #e0e8f2 0%, #4b535e 52%, #b6c0cc 100%);
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.6);
+}
+
+/* Domed Polished Chrome Pedestal Base */
+.cs-pedestal-wrap {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: 6px;
+}
+
+.cs-pedestal-neck {
+  width: 34px;
+  height: 8px;
+  border-radius: 3px 3px 0 0;
+  background: linear-gradient(
+    90deg,
+    #252a32 0%,
+    #eef4fa 28%,
+    #5b6470 54%,
+    #ffffff 76%,
+    #323842 100%
+  );
+}
+
+.cs-pedestal-dome {
+  position: relative;
+  width: 148px;
+  height: 36px;
+  border-radius: 74px 74px 12px 12px / 34px 34px 8px 8px;
+  background:
+    radial-gradient(ellipse at 34% 28%, rgba(255, 255, 255, 0.92) 0%, transparent 44%),
+    linear-gradient(
+      95deg,
+      #272d36 0%,
+      #adb8c6 18%,
+      #f8fbff 34%,
+      #596370 52%,
+      #d8e2ee 72%,
+      #ffffff 82%,
+      #343b45 100%
+    );
+  box-shadow:
+    inset 0 2px 4px rgba(255, 255, 255, 0.85),
+    inset 0 -5px 8px rgba(10, 14, 20, 0.72),
+    0 10px 22px rgba(0, 0, 0, 0.65);
+  overflow: hidden;
+}
+
+.cs-dome-progress {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 4px;
+  height: 2.5px;
+  border-radius: 99px;
+  background: rgba(0, 0, 0, 0.35);
+  overflow: hidden;
+}
+
+.cs-dome-progress-fill {
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, rgba(210, 232, 255, 0.85), #ffffff);
+  box-shadow: 0 0 8px rgba(255, 255, 255, 0.75);
+  transition: width 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.cs-pedestal-shadow {
+  width: 170px;
+  height: 8px;
+  margin-top: -3px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, rgba(0, 0, 0, 0.62) 0%, transparent 72%);
+}
+
+/* Compact scale when drawer opens */
+.clock-main--with-drawer .cs-sculpture {
+  transform: scale(0.74);
+  margin: -28px 0 -24px;
+}
