@@ -25,7 +25,8 @@
 <p align="center">
   <a href="#estrutura-do-projeto">Estrutura do Projeto</a> •
   <a href="#tecnologias">Tecnologias</a> •
-  <a href="#como-executar">Como Executar</a>
+  <a href="#como-executar">Como Executar</a> •
+  <a href="#licença">Licença</a>
 </p>
 
 -----
@@ -104,6 +105,7 @@ FlipClock/
 │   ├── App.tsx                             # Componente raiz da interface e atalhos de teclado.
 │   └── main.tsx                            # Ponto de entrada React.
 ├── index.html                              # Documento HTML base do Vite.
+├── LICENSE                                 # Licença MIT do projeto.
 ├── package.json                            # Dependências, scripts e configuração do electron-builder.
 ├── tsconfig.json                           # Configuração TypeScript do renderer.
 ├── tsconfig.electron.json                  # Configuração TypeScript do processo Electron.
@@ -250,3 +252,11 @@ O workflow [`.github/workflows/build.yml`](.github/workflows/build.yml) gera os 
 | `Esc` | Fechar estatísticas / painel / recolher barra |
 
 </details>
+
+<br>
+
+## **Licença**
+
+<br>
+
+Este projeto está sob a licença **MIT**. Consulte o arquivo [LICENSE](LICENSE) para mais detalhes.
