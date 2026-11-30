@@ -1,17 +1,8 @@
-class SoundEngine {
-  private ctx: AudioContext | null = null;
+import { sharedAudioHost } from './sharedAudioContext';
 
+class SoundEngine {
   private ensureContext(): AudioContext | null {
-    if (typeof window === 'undefined') return null;
-    if (!this.ctx) {
-      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-      if (!AudioCtx) return null;
-      this.ctx = new AudioCtx();
-    }
-    if (this.ctx.state === 'suspended') {
-      this.ctx.resume().catch(() => {});
-    }
-    return this.ctx;
+    return sharedAudioHost.getContext();
   }
 
   /** Subtle mechanical split-flap click */
@@ -60,6 +51,7 @@ class SoundEngine {
     oscGain.connect(ctx.destination);
     osc.start(now);
     osc.stop(now + 0.026);
+    sharedAudioHost.scheduleSuspendIfIdle(1400);
   }
 
   /** Tactile liquid glass tap for start/pause */
@@ -82,6 +74,7 @@ class SoundEngine {
     gain.connect(ctx.destination);
     osc.start(now);
     osc.stop(now + 0.085);
+    sharedAudioHost.scheduleSuspendIfIdle(1400);
   }
 
   /** Gentle harmonic glass chime when a timer or Pomodoro phase completes */
@@ -109,6 +102,7 @@ class SoundEngine {
       osc.start(start);
       osc.stop(start + 0.78);
     });
+    sharedAudioHost.scheduleSuspendIfIdle(1800);
   }
 
   /** Crisp positive double-chime for completing a subtask */
@@ -132,6 +126,7 @@ class SoundEngine {
       osc.start(start);
       osc.stop(start + 0.35);
     });
+    sharedAudioHost.scheduleSuspendIfIdle(1400);
   }
 }
 

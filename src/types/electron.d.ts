@@ -1,3 +1,11 @@
+import type { PerformanceMode } from './app';
+
+export interface PerformanceInfo {
+  mode: PerformanceMode;
+  bootMode: PerformanceMode;
+  hardwareAccelerationDisabled: boolean;
+}
+
 export interface SyncStatusInfo {
   connected: boolean;
   maskedToken: string;
@@ -17,8 +25,11 @@ export interface SyncRunResult {
 export interface FlipClockDesktopAPI {
   minimize: () => Promise<void>;
   close: () => Promise<void>;
+  relaunch: () => Promise<void>;
   toggleAlwaysOnTop: () => Promise<boolean>;
   getAlwaysOnTop: () => Promise<boolean>;
+  getPerformanceInfo: () => Promise<PerformanceInfo>;
+  setPerformanceMode: (mode: PerformanceMode) => Promise<PerformanceInfo>;
   setPanelOpen: (isOpen: boolean) => Promise<void>;
   loadState: () => Promise<unknown | null>;
   saveState: (data: unknown) => Promise<boolean>;

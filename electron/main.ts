@@ -2,6 +2,49 @@ import { app, BrowserWindow, dialog, ipcMain, Menu, Notification } from 'electro
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
+type PerformanceMode = 'full' | 'balanced' | 'ultra';
+
+interface DevicePrefsFile {
+  performanceMode: PerformanceMode;
+}
+
+function getDevicePrefsPath(): string {
+  return path.join(app.getPath('userData'), 'flipclock-device-prefs.json');
+}
+
+function readDevicePrefs(): DevicePrefsFile {
+  try {
+    const filePath = getDevicePrefsPath();
+    if (!fs.existsSync(filePath)) {
+      return { performanceMode: 'balanced' };
+    }
+    const parsed = JSON.parse(fs.readFileSync(filePath, 'utf-8')) as Partial<DevicePrefsFile>;
+    const mode = parsed.performanceMode;
+    if (mode === 'full' || mode === 'balanced' || mode === 'ultra') {
+      return { performanceMode: mode };
+    }
+    return { performanceMode: 'balanced' };
+  } catch {
+    return { performanceMode: 'balanced' };
+  }
+}
+
+app.setName('FlipClock');
+
+const initialDevicePrefs = readDevicePrefs();
+const bootPerformanceMode: PerformanceMode = initialDevicePrefs.performanceMode;
+let currentPerformanceMode: PerformanceMode = bootPerformanceMode;
+const hardwareAccelerationDisabled = bootPerformanceMode === 'ultra';
+
+// Memory & background efficiency switches (applied before app ready)
+app.commandLine.appendSwitch('js-flags', '--max-old-space-size=96 --optimize-for-size');
+app.commandLine.appendSwitch('disable-features', 'SpareRendererForSitePerProcess,MediaRouter');
+app.commandLine.appendSwitch('disable-gpu-shader-disk-cache');
+
+if (hardwareAccelerationDisabled) {
+  app.disableHardwareAcceleration();
+}
+
 if (process.platform === 'linux') {
   app.commandLine.appendSwitch('gtk-version', '3');
   app.commandLine.appendSwitch('ozone-platform-hint', 'auto');
@@ -213,6 +256,9 @@ function createWindow(): void {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: false,
+      spellcheck: false,
+      v8CacheOptions: 'none',
+      backgroundThrottling: true,
     },
   });
 
@@ -255,6 +301,33 @@ ipcMain.handle('window:minimize', () => {
 
 ipcMain.handle('window:close', () => {
   mainWindow?.close();
+});
+
+ipcMain.handle('app:relaunch', () => {
+  app.relaunch();
+  app.exit(0);
+});
+
+ipcMain.handle('perf:get', () => ({
+  mode: currentPerformanceMode,
+  bootMode: bootPerformanceMode,
+  hardwareAccelerationDisabled,
+}));
+
+ipcMain.handle('perf:set', (_event, mode: PerformanceMode) => {
+  if (mode === 'full' || mode === 'balanced' || mode === 'ultra') {
+    currentPerformanceMode = mode;
+    try {
+      writeJsonAtomic(getDevicePrefsPath(), { performanceMode: mode });
+    } catch {
+      // ignore disk errors
+    }
+  }
+  return {
+    mode: currentPerformanceMode,
+    bootMode: bootPerformanceMode,
+    hardwareAccelerationDisabled,
+  };
 });
 
 ipcMain.handle('window:toggleAlwaysOnTop', () => {

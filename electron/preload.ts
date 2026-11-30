@@ -16,11 +16,22 @@ export interface SyncRunResult {
   error?: string;
 }
 
+export type PerformanceMode = 'full' | 'balanced' | 'ultra';
+
+export interface PerformanceInfo {
+  mode: PerformanceMode;
+  bootMode: PerformanceMode;
+  hardwareAccelerationDisabled: boolean;
+}
+
 export interface FlipClockDesktopAPI {
   minimize: () => Promise<void>;
   close: () => Promise<void>;
+  relaunch: () => Promise<void>;
   toggleAlwaysOnTop: () => Promise<boolean>;
   getAlwaysOnTop: () => Promise<boolean>;
+  getPerformanceInfo: () => Promise<PerformanceInfo>;
+  setPerformanceMode: (mode: PerformanceMode) => Promise<PerformanceInfo>;
   setPanelOpen: (isOpen: boolean) => Promise<void>;
   loadState: () => Promise<unknown | null>;
   saveState: (data: unknown) => Promise<boolean>;
@@ -45,8 +56,11 @@ export interface FlipClockDesktopAPI {
 const api: FlipClockDesktopAPI = {
   minimize: () => ipcRenderer.invoke('window:minimize'),
   close: () => ipcRenderer.invoke('window:close'),
+  relaunch: () => ipcRenderer.invoke('app:relaunch'),
   toggleAlwaysOnTop: () => ipcRenderer.invoke('window:toggleAlwaysOnTop'),
   getAlwaysOnTop: () => ipcRenderer.invoke('window:getAlwaysOnTop'),
+  getPerformanceInfo: () => ipcRenderer.invoke('perf:get'),
+  setPerformanceMode: (mode) => ipcRenderer.invoke('perf:set', mode),
   setPanelOpen: (isOpen: boolean) => ipcRenderer.invoke('window:setPanelOpen', isOpen),
   loadState: () => ipcRenderer.invoke('storage:load'),
   saveState: (data: unknown) => ipcRenderer.invoke('storage:save', data),

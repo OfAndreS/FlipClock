@@ -1,6 +1,6 @@
 {
   "name": "flipclock",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "FlipClock — Minimalist 3D Flip Timer, Pomodoro & Analytics app with Liquid Glass UI and GitHub Gist Sync",
   "main": "dist-electron/main.cjs",
   "author": "Andre",

@@ -1,4 +1,5 @@
 import { AmbientPreset } from '../types/app';
+import { sharedAudioHost } from './sharedAudioContext';
 
 class AmbientEngine {
   private ctx: AudioContext | null = null;
@@ -10,18 +11,9 @@ class AmbientEngine {
   private targetVolume = 0.35;
 
   private ensureContext(): AudioContext | null {
-    if (typeof window === 'undefined') return null;
-    if (!this.ctx) {
-      const AudioCtx =
-        window.AudioContext ||
-        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-      if (!AudioCtx) return null;
-      this.ctx = new AudioCtx();
-    }
-    if (this.ctx.state === 'suspended') {
-      this.ctx.resume().catch(() => {});
-    }
-    return this.ctx;
+    const ctx = sharedAudioHost.getContext();
+    this.ctx = ctx;
+    return ctx;
   }
 
   private createNoiseBuffer(
@@ -90,6 +82,7 @@ class AmbientEngine {
     this.activeNodes = [];
     this.masterGain = null;
     this.isPlaying = false;
+    sharedAudioHost.setAmbientActive(false);
   }
 
   private buildGraph(preset: Exclude<AmbientPreset, 'off'>): void {
@@ -229,6 +222,7 @@ class AmbientEngine {
 
     this.currentPreset = preset;
     this.isPlaying = true;
+    sharedAudioHost.setAmbientActive(true);
   }
 
   /** Smoothly synchronize ambient playback with current settings and timer state */

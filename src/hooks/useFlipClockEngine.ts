@@ -8,6 +8,7 @@ import {
   FocusGroup,
   FocusSession,
   FormattedDigits,
+  PerformanceMode,
   PersistedState,
   PomodoroPhase,
   PresetConfig,
@@ -107,7 +108,7 @@ export function getPhaseLabel(mode: PresetConfig['mode'], phase: PomodoroPhase):
   return 'Foco';
 }
 
-export function useFlipClockEngine() {
+export function useFlipClockEngine(performanceMode: PerformanceMode = 'balanced') {
   const [hydrated, setHydrated] = useState(false);
   const [presets, setPresets] = useState<PresetConfig[]>(BUILT_IN_PRESETS);
   const [activePresetId, setActivePresetId] = useState<string>(BUILT_IN_PRESETS[0].id);
@@ -518,6 +519,9 @@ export function useFlipClockEngine() {
     lastTickRef.current = performance.now();
     fractionalAccRef.current = 0;
 
+    const tickIntervalMs =
+      performanceMode === 'ultra' ? 1000 : performanceMode === 'balanced' ? 500 : 200;
+
     const interval = window.setInterval(() => {
       const now = performance.now();
       const deltaSec = (now - lastTickRef.current) / 1000;
@@ -584,10 +588,10 @@ export function useFlipClockEngine() {
           return next;
         });
       }
-    }, 180);
+    }, tickIntervalMs);
 
     return () => window.clearInterval(interval);
-  }, [isRunning, handlePhaseComplete]);
+  }, [isRunning, handlePhaseComplete, performanceMode]);
 
   const toggleRun = useCallback(() => {
     setIsRunning((prev) => {

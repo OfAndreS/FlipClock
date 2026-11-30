@@ -1,16 +1,35 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { Check, ChevronDown, Minus, Pencil, Pin, PinOff, Plus, X } from 'lucide-react';
 import { AmbientPanel } from './components/AmbientPanel';
 import { ControlDock } from './components/ControlDock';
 import { PresetsPanel } from './components/PresetsPanel';
-import { StatsOverlay } from './components/StatsOverlay';
 import { ThemesPanel } from './components/ThemesPanel';
 import { getPhaseLabel, useFlipClockEngine } from './hooks/useFlipClockEngine';
 import { resolveTheme } from './themes/registry';
-import { ActivePanel } from './types/app';
+import { ActivePanel, PerformanceMode } from './types/app';
+
+const StatsOverlay = lazy(() =>
+  import('./components/StatsOverlay').then((m) => ({ default: m.StatsOverlay }))
+);
+
+const LOCAL_PERF_KEY = 'flipclock_perf_mode_v1';
+
+function readLocalPerfMode(): PerformanceMode {
+  try {
+    const raw = window.localStorage.getItem(LOCAL_PERF_KEY);
+    if (raw === 'full' || raw === 'balanced' || raw === 'ultra') return raw;
+  } catch {
+    // ignore
+  }
+  return 'balanced';
+}
 
 export const App: React.FC = () => {
-  const engine = useFlipClockEngine();
+  const [performanceMode, setPerformanceMode] = useState<PerformanceMode>(readLocalPerfMode);
+  const [bootPerformanceMode, setBootPerformanceMode] = useState<PerformanceMode>(performanceMode);
+  const [isWindowIdle, setIsWindowIdle] = useState<boolean>(false);
+
+  const engine = useFlipClockEngine(performanceMode);
   const [dockExpanded, setDockExpanded] = useState(false);
   const [activePanel, setActivePanel] = useState<ActivePanel>('none');
   const [groupMenuOpen, setGroupMenuOpen] = useState(false);
@@ -23,7 +42,54 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     window.flipClockAPI?.getAlwaysOnTop().then(setAlwaysOnTop).catch(() => {});
+    window.flipClockAPI
+      ?.getPerformanceInfo()
+      .then((info) => {
+        setPerformanceMode(info.mode);
+        setBootPerformanceMode(info.bootMode);
+      })
+      .catch(() => {});
   }, []);
+
+  // Track window focus/visibility so animations pause automatically while gaming or unfocused
+  useEffect(() => {
+    const syncIdle = () => {
+      setIsWindowIdle(document.hidden || !document.hasFocus());
+    };
+    syncIdle();
+    window.addEventListener('blur', syncIdle);
+    window.addEventListener('focus', syncIdle);
+    document.addEventListener('visibilitychange', syncIdle);
+    return () => {
+      window.removeEventListener('blur', syncIdle);
+      window.removeEventListener('focus', syncIdle);
+      document.removeEventListener('visibilitychange', syncIdle);
+    };
+  }, []);
+
+  const handleChangePerformanceMode = (mode: PerformanceMode) => {
+    setPerformanceMode(mode);
+    try {
+      window.localStorage.setItem(LOCAL_PERF_KEY, mode);
+    } catch {
+      // ignore
+    }
+    window.flipClockAPI
+      ?.setPerformanceMode(mode)
+      .then((info) => {
+        setPerformanceMode(info.mode);
+        setBootPerformanceMode(info.bootMode);
+      })
+      .catch(() => {});
+  };
+
+  const handleRelaunchApp = () => {
+    window.flipClockAPI?.relaunch().catch(() => {});
+  };
+
+  const needsRestartForGpu =
+    Boolean(window.flipClockAPI) &&
+    (performanceMode === 'ultra') !== (bootPerformanceMode === 'ultra');
 
   // Close group popover on outside click
   useEffect(() => {
@@ -108,7 +174,12 @@ export const App: React.FC = () => {
 
   return (
     <div className="app-viewport">
-      <div className="liquid-shell" data-tint={engine.settings.glassTint}>
+      <div
+        className="liquid-shell"
+        data-tint={engine.settings.glassTint}
+        data-perf={performanceMode}
+        data-idle={isWindowIdle ? 'true' : 'false'}
+      >
         {/* Organic refracted liquid light background layers */}
         <div className="liquid-ambient" aria-hidden="true">
           <div className="ambient-orb ambient-orb--1" />
@@ -339,35 +410,41 @@ export const App: React.FC = () => {
             {activePanel === 'themes' && (
               <ThemesPanel
                 settings={engine.settings}
+                performanceMode={performanceMode}
+                needsRestartForGpu={needsRestartForGpu}
                 onUpdateSettings={engine.updateSettings}
+                onChangePerformanceMode={handleChangePerformanceMode}
+                onRelaunchApp={handleRelaunchApp}
               />
             )}
           </section>
         )}
 
-        {/* Full-Window Liquid Glass Statistics & Groups Overlay (covers entire app incl. clock) */}
+        {/* Full-Window Liquid Glass Statistics & Groups Overlay (lazy-loaded on demand) */}
         {activePanel === 'stats' && (
-          <StatsOverlay
-            groups={engine.groups}
-            activeGroupId={engine.activeGroup.id}
-            sessions={engine.liveSessions}
-            syncInfo={engine.syncInfo}
-            syncing={engine.syncing}
-            syncError={engine.syncError}
-            onClose={() => setActivePanel('none')}
-            onSelectActiveGroup={engine.selectGroup}
-            onAddGroup={engine.addGroup}
-            onUpdateGroup={engine.updateGroup}
-            onDeleteGroup={engine.deleteGroup}
-            onDeleteSession={engine.deleteSession}
-            onUpdateSessionNote={engine.updateSessionNote}
-            onConnectSync={engine.connectGitHubSync}
-            onSyncNow={engine.syncNow}
-            onToggleAutoSync={engine.toggleAutoSync}
-            onDisconnectSync={engine.disconnectGitHubSync}
-            onBuildBackupPayload={engine.buildPersistedPayload}
-            onImportBackup={engine.importBackupState}
-          />
+          <Suspense fallback={null}>
+            <StatsOverlay
+              groups={engine.groups}
+              activeGroupId={engine.activeGroup.id}
+              sessions={engine.liveSessions}
+              syncInfo={engine.syncInfo}
+              syncing={engine.syncing}
+              syncError={engine.syncError}
+              onClose={() => setActivePanel('none')}
+              onSelectActiveGroup={engine.selectGroup}
+              onAddGroup={engine.addGroup}
+              onUpdateGroup={engine.updateGroup}
+              onDeleteGroup={engine.deleteGroup}
+              onDeleteSession={engine.deleteSession}
+              onUpdateSessionNote={engine.updateSessionNote}
+              onConnectSync={engine.connectGitHubSync}
+              onSyncNow={engine.syncNow}
+              onToggleAutoSync={engine.toggleAutoSync}
+              onDisconnectSync={engine.disconnectGitHubSync}
+              onBuildBackupPayload={engine.buildPersistedPayload}
+              onImportBackup={engine.importBackupState}
+            />
+          </Suspense>
         )}
       </div>
     </div>

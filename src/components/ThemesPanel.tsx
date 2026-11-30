@@ -1,10 +1,15 @@
 import React from 'react';
-import { AppSettings, GlassTint } from '../types/app';
+import { Gauge, RotateCw } from 'lucide-react';
+import { AppSettings, GlassTint, PerformanceMode } from '../types/app';
 import { GlassSwitch } from './GlassSwitch';
 
 interface ThemesPanelProps {
   settings: AppSettings;
+  performanceMode: PerformanceMode;
+  needsRestartForGpu: boolean;
   onUpdateSettings: (patch: Partial<AppSettings>) => void;
+  onChangePerformanceMode: (mode: PerformanceMode) => void;
+  onRelaunchApp: () => void;
 }
 
 const GLASS_TINTS: { id: GlassTint; label: string; swatch: string }[] = [
@@ -50,10 +55,34 @@ const GLASS_TINTS: { id: GlassTint; label: string; swatch: string }[] = [
   },
 ];
 
+const PERF_OPTIONS: { id: PerformanceMode; label: string; hint: string }[] = [
+  {
+    id: 'full',
+    label: 'Completo',
+    hint: 'Blur de vidro e animações contínuas com aceleração GPU (salvo só neste PC).',
+  },
+  {
+    id: 'balanced',
+    label: 'Equilibrado',
+    hint: 'Orbs leves e pausa automática sem foco — ~0% GPU ao jogar ou em outra janela.',
+  },
+  {
+    id: 'ultra',
+    label: 'Ultra Eco',
+    hint: 'Fundo estático, sem blur pesado e GPU desativada (0 MB VRAM / menor RAM).',
+  },
+];
+
 export const ThemesPanel: React.FC<ThemesPanelProps> = ({
   settings,
+  performanceMode,
+  needsRestartForGpu,
   onUpdateSettings,
+  onChangePerformanceMode,
+  onRelaunchApp,
 }) => {
+  const activePerf = PERF_OPTIONS.find((o) => o.id === performanceMode) ?? PERF_OPTIONS[1];
+
   return (
     <div className="drawer-section">
       <div className="drawer-header">
@@ -90,6 +119,45 @@ export const ThemesPanel: React.FC<ThemesPanelProps> = ({
           onChange={(val) => onUpdateSettings({ soundEnabled: val })}
           label="Alerta sonoro"
         />
+      </div>
+
+      <div className="perf-mode-bar">
+        <div className="perf-mode-row">
+          <span className="perf-mode-label-wrap">
+            <Gauge size={13} />
+            <span>Otimização</span>
+          </span>
+
+          <div className="segmented-glass" role="radiogroup" aria-label="Nível de otimização">
+            {PERF_OPTIONS.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                role="radio"
+                aria-checked={performanceMode === opt.id}
+                className={performanceMode === opt.id ? 'is-active' : ''}
+                onClick={() => onChangePerformanceMode(opt.id)}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="perf-mode-meta">
+          <span>{activePerf.hint}</span>
+          {needsRestartForGpu && (
+            <button
+              type="button"
+              className="glass-pill-btn glass-pill-btn--primary perf-relaunch-btn"
+              onClick={onRelaunchApp}
+              title="Reinicia o FlipClock para ativar ou desativar o processo de GPU"
+            >
+              <RotateCw size={11} />
+              <span>Reiniciar p/ aplicar GPU</span>
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );

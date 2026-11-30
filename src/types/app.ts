@@ -18,6 +18,8 @@ export type ActivePanel = 'none' | 'presets' | 'ambient' | 'stats' | 'themes';
 
 export type StatsPeriod = 'today' | '7d' | '30d' | '1y';
 
+export type PerformanceMode = 'full' | 'balanced' | 'ultra';
+
 export interface FocusGroup {
   id: string;
   name: string;

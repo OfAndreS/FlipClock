@@ -2452,3 +2452,118 @@ body,
   background: rgba(255, 255, 255, 0.14);
   color: #fff;
 }
+
+/* =========================================================
+   PERFORMANCE / OPTIMIZATION LEVELS (FULL · BALANCED · ULTRA)
+   ========================================================= */
+
+/* Balanced & Ultra: replace expensive GPU filter: blur(52px) with smooth radial gradients */
+.liquid-shell[data-perf='balanced'] .ambient-orb,
+.liquid-shell[data-perf='ultra'] .ambient-orb {
+  filter: none;
+  opacity: 1;
+}
+
+.liquid-shell[data-perf='balanced'] .ambient-orb--1,
+.liquid-shell[data-perf='ultra'] .ambient-orb--1 {
+  width: 440px;
+  height: 380px;
+  top: -150px;
+  left: -120px;
+  background: radial-gradient(circle, var(--orb-1) 0%, transparent 68%);
+}
+
+.liquid-shell[data-perf='balanced'] .ambient-orb--2,
+.liquid-shell[data-perf='ultra'] .ambient-orb--2 {
+  width: 420px;
+  height: 420px;
+  bottom: -165px;
+  right: -120px;
+  background: radial-gradient(circle, var(--orb-2) 0%, transparent 68%);
+}
+
+.liquid-shell[data-perf='balanced'] .ambient-orb--3,
+.liquid-shell[data-perf='ultra'] .ambient-orb--3 {
+  width: 340px;
+  height: 300px;
+  top: 26%;
+  left: 32%;
+  background: radial-gradient(circle, var(--orb-3) 0%, transparent 68%);
+}
+
+/* Idle pause (window unfocused / minimized — e.g. gaming on W11 or battery on laptop) */
+.liquid-shell[data-idle='true']:not([data-perf='full']) .ambient-orb,
+.liquid-shell[data-idle='true']:not([data-perf='full']) .status-dot,
+.liquid-shell[data-idle='true']:not([data-perf='full']) .lg-colon--pulse span {
+  animation-play-state: paused !important;
+}
+
+/* Ultra Eco: static ambient background + zero heavy real-time backdrop-filter blur */
+.liquid-shell[data-perf='ultra'] .ambient-orb,
+.liquid-shell[data-perf='ultra'] .status-dot,
+.liquid-shell[data-perf='ultra'] .lg-colon--pulse span {
+  animation: none !important;
+}
+
+.liquid-shell[data-perf='ultra'] .group-popover,
+.liquid-shell[data-perf='ultra'] .glass-orb-trigger,
+.liquid-shell[data-perf='ultra'] .glass-dock,
+.liquid-shell[data-perf='ultra'] .glass-drawer,
+.liquid-shell[data-perf='ultra'] .stats-overlay,
+.liquid-shell[data-perf='ultra'] .export-popover {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.liquid-shell[data-perf='ultra'] .glass-dock,
+.liquid-shell[data-perf='ultra'] .glass-drawer,
+.liquid-shell[data-perf='ultra'] .group-popover,
+.liquid-shell[data-perf='ultra'] .export-popover {
+  background: rgba(14, 18, 28, 0.94);
+}
+
+.liquid-shell[data-perf='ultra'] .stats-overlay {
+  background: rgba(11, 15, 24, 0.97);
+}
+
+/* Optimization level selector inside ThemesPanel (matches .preset-footer-bar & .segmented-glass) */
+.perf-mode-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 8px;
+  margin-top: 2px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.perf-mode-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.perf-mode-label-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: rgba(226, 236, 255, 0.84);
+}
+
+.perf-mode-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 10.5px;
+  color: rgba(206, 220, 244, 0.62);
+}
+
+.perf-relaunch-btn {
+  padding: 3px 9px !important;
+  font-size: 10.5px !important;
+}

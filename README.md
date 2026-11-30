@@ -46,7 +46,7 @@
 | **Funcionalidades** |
 |---|
 | <p align="justify"> Modos & Presets: <br> <br> - Suporte a <strong>Pomodoro</strong> (<code>25 · 5 · 15 min</code>), <strong>Deep Work</strong> (<code>50 · 10 · 20 min</code>), <strong>Sprint</strong> (<code>15 · 3 · 10 min</code>), <strong>Timer</strong> personalizável e <strong>Cronômetro</strong> progressivo. Permite criar e remover presets personalizados, auto-iniciar a próxima fase e alternar entre o formato padrão <code>00:00</code> e <code>00:00:00</code> (com segundos). </p> |
-| <p align="justify"> Interface Liquid Glass: <br> <br> - 8 paletas de cor (<code>Obsidian</code>, <code>Aurora</code>, <code>Frost</code>, <code>Amber</code>, <code>Amethyst</code>, <code>Rose</code>, <code>Emerald</code> e <code>Graphite</code>), barra inferior compacta (<code>•••</code>) expansível em cápsula com botões circulares, modo <strong>sempre no topo</strong> e barra superior minimalista arrastável. </p> |
+| <p align="justify"> Interface Liquid Glass & Otimização: <br> <br> - 8 paletas de cor (<code>Obsidian</code>, <code>Aurora</code>, <code>Frost</code>, <code>Amber</code>, <code>Amethyst</code>, <code>Rose</code>, <code>Emerald</code> e <code>Graphite</code>), barra inferior compacta (<code>•••</code>) expansível em cápsula com botões circulares, modo <strong>sempre no topo</strong>, barra superior minimalista arrastável e <strong>3 níveis de otimização locais por máquina</strong> (<code>Completo</code> · <code>Equilibrado</code> · <code>Ultra Eco</code>) com pausa automática de animações em segundo plano e opção de desativar aceleração GPU (<code>0 MB VRAM</code>). </p> |
 | <p align="justify"> Imersão & Áudio 100% Offline: <br> <br> - Sons ambientes de <strong>Brown Noise</strong>, <strong>Chuva</strong>, <strong>Pink Noise</strong> e <strong>Oceano</strong> sintetizados localmente via Web Audio API, com controle de volume e modo <strong>Só em foco</strong>. Inclui clique mecânico opcional do flip, alerta suave de conclusão e notificação nativa do sistema. </p> |
 | <p align="justify"> Grupos & Estatísticas em Tela Cheia: <br> <br> - Grupos personalizáveis com cores (<em>Trabalho</em>, <em>Estudando</em>, <em>Pessoal</em>, <em>Leitura</em>, etc.) com troca rápida no topo do relógio. Painel analítico com recortes (<code>Hoje</code> · <code>7 dias</code> · <code>30 dias</code> · <code>1 ano</code>), navegação por períodos, comparativo percentual, gráficos empilhados por grupo, donut, heatmap de constância (30 dias e 52 semanas), recordes pessoais e histórico com nota rápida por sessão. </p> |
 | <p align="justify"> Relatórios & Backups: <br> <br> - Exportação nativa em <strong>CSV</strong> (Excel / LibreOffice / Python), <strong>Relatório Markdown</strong> (<code>.md</code>) e <strong>Backup JSON</strong> com importação e merge inteligente. </p> |
@@ -222,6 +222,48 @@ Gera o instalador `.exe` e a versão portátil em `release/`.
 **Ou automaticamente via GitHub Actions:**
 
 O workflow [`.github/workflows/build.yml`](.github/workflows/build.yml) gera os instaladores de **Linux** e **Windows 11** na nuvem automaticamente ao disparar o workflow manualmente (`workflow_dispatch`) ou publicar uma tag `v*`.
+
+</details>
+
+<details>
+  <summary><strong>Como Atualizar em Outras Máquinas (Zorin OS & Windows 11)</strong></summary>
+
+<br>
+
+**1 ) Publicando uma nova versão (no PC principal):**
+
+```bash
+git add .
+git commit -m "feat(): descrição da atualização"
+git tag -a v2.1.0 -m "Release v2.1.0"
+git push origin main --follow-tags
+```
+
+> Ao enviar uma tag `v*`, o **GitHub Actions** gera automaticamente os novos pacotes `FlipClock-Linux` (`.deb` / `.AppImage`) e `FlipClock-Windows` (`.exe` instalador e portátil) na aba **Actions**.
+
+**2 ) Atualizando no Linux / Zorin OS (PC ou Notebook):**
+
+- Se você usa o atalho local do repositório:
+
+```bash
+cd /caminho/para/FlipClock
+git pull origin main
+./scripts/install-zorin-shortcut.sh
+```
+
+- Ou, se prefere o pacote pronto, baixe o artefato **`FlipClock-Linux`** na aba **Actions** do GitHub e instale o `.deb` / `.AppImage` por cima.
+
+**3 ) Atualizando no Windows 11:**
+
+- **Via GitHub Actions (mais prático):** baixe o artefato **`FlipClock-Windows`** na aba **Actions** e execute o instalador `.exe` por cima (ou substitua o executável portátil).
+- **Localmente (se tiver o repositório clonado no Windows):**
+
+```powershell
+git pull origin main
+npm run dist:win
+```
+
+> **Seus dados estão seguros:** sessões, grupos, presets, o token do GitHub Gist e o nível de otimização salvo em cada máquina (`flipclock-device-prefs.json`) permanecem intactos após a atualização.
 
 </details>
 
