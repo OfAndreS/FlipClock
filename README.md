@@ -312,11 +312,28 @@ git pull origin main
 npm run dist:win
 ```
 
-**4 ) Atualizando no Android:**
+**4 ) Atualizando no Android (sem keystore fixa — reinstalação limpa):**
 
-- Baixe o novo artefato **`FlipClock-Android`** na aba **Actions** do GitHub pelo celular, descompacte e toque em **`FlipClock-Android.apk`**.
-- **Com keystore configurada nos Secrets:** o Android atualiza **por cima** preservando imediatamente sessões, grupos e token do Gist.
-- **Sem keystore (APK debug padrão):** desinstale o FlipClock anterior antes de instalar o novo APK — se o **GitHub Gist Sync** estiver ativo, basta colar seu token novamente para restaurar todo o histórico automaticamente.
+> **Por que precisa desinstalar antes?** Sem uma keystore fixa configurada nos Secrets do GitHub, cada build no Actions gera uma assinatura `debug` temporária diferente. Se você tentar instalar o APK novo por cima do antigo, o Android exibirá um erro de conflito de pacote/assinatura.
+
+Siga este passo a passo sempre que quiser atualizar o app no celular:
+
+1. **Salve seus dados antes de desinstalar:**
+   - **Se usa GitHub Gist Sync (recomendado):** abra o FlipClock no celular → **Estatísticas → ícone de Nuvem → Sincronizar agora** e aguarde a confirmação do último sync.
+   - **Se não usa Gist Sync:** abra **Estatísticas → Exportar → Backup JSON** e salve o arquivo `.json` no celular (ou Google Drive).
+2. **Baixe o novo APK:**
+   - No GitHub, abra **Actions → Build FlipClock (Linux, Windows & Android)**.
+   - Abra a execução mais recente (ou clique em **Run workflow** na branch `main` para gerar um build novo).
+   - Baixe o artefato **`FlipClock-Android`** pelo celular e descompacte o `.zip` para obter o **`FlipClock-Android.apk`**.
+3. **Desinstale a versão antiga:**
+   - Pressione e segure o ícone do **FlipClock** no celular → **Desinstalar** (isso remove o pacote com a assinatura antiga).
+4. **Instale a versão nova:**
+   - Toque no novo **`FlipClock-Android.apk`** baixado (se o Android pedir, libere novamente *"Instalar apps desconhecidos"*).
+5. **Restaure seus dados:**
+   - **Com GitHub Gist Sync:** abra o FlipClock → **Estatísticas → ícone de Nuvem**, cole seu token do GitHub (`gist`) e clique em **Conectar** — todas as sessões, grupos, presets e configurações voltam automaticamente.
+   - **Com Backup JSON:** abra **Estatísticas → Exportar → Importar Backup JSON** e selecione o arquivo salvo no passo 1.
+
+*(Caso configure no futuro uma keystore fixa nos Secrets do GitHub, conforme a seção **Instalação no Android**, os passos 1, 3 e 5 não serão mais necessários — bastará instalar o novo APK direto por cima).*
 
 > **Seus dados estão seguros:** no Desktop, sessões, grupos, presets, o token do GitHub Gist e o nível de otimização (`flipclock-device-prefs.json`) permanecem intactos após a atualização. Com o GitHub Gist Sync ativo, todos os dispositivos (Linux, Windows e Android) mantêm o histórico sincronizado.
 
