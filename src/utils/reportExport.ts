@@ -1,4 +1,5 @@
 import { formatDurationShort } from '../hooks/useFlipClockEngine';
+import { saveTextFilePlatform } from '../platform';
 import { FocusGroup, FocusSession } from '../types/app';
 
 function csvEscape(value: string): string {
@@ -130,21 +131,5 @@ export async function saveTextReport(
   content: string,
   filters: Array<{ name: string; extensions: string[] }>
 ): Promise<boolean> {
-  if (window.flipClockAPI) {
-    const res = await window.flipClockAPI.saveTextFile({
-      defaultName,
-      content,
-      filters,
-    });
-    return Boolean(res.saved);
-  }
-
-  const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = defaultName;
-  a.click();
-  URL.revokeObjectURL(url);
-  return true;
+  return saveTextFilePlatform({ defaultName, content, filters });
 }

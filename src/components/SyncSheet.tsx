@@ -60,7 +60,7 @@ export const SyncSheet: React.FC<SyncSheetProps> = ({
       {!syncInfo.connected ? (
         <form className="sync-form" onSubmit={handleSubmit}>
           <p className="sync-hint">
-            Crie um Personal Access Token no GitHub com permissão <strong>gist</strong>. Ele fica salvo apenas neste computador e encontra seu Gist automaticamente no Zorin e Windows 11.
+            Crie um Personal Access Token no GitHub com permissão <strong>gist</strong>. Ele fica salvo apenas neste dispositivo e encontra seu Gist automaticamente no Zorin, Windows 11 e Android.
           </p>
           <div className="sync-inputs-row">
             <input

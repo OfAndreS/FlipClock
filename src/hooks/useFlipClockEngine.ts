@@ -3,6 +3,19 @@ import { ambientEngine } from '../audio/ambientEngine';
 import { soundEngine } from '../audio/soundEngine';
 import { BUILT_IN_PRESETS, DEFAULT_GROUPS, DEFAULT_SETTINGS } from '../data/defaults';
 import {
+  cancelScheduledPhaseNotification,
+  clearSyncConfig,
+  getSyncConfig,
+  isNativeMobile,
+  loadPersistedState,
+  notifyNow,
+  runSync,
+  savePersistedState,
+  saveSyncConfig,
+  schedulePhaseNotification,
+  subscribeAppResume,
+} from '../platform';
+import {
   ActiveSessionDraft,
   AppSettings,
   FocusGroup,
@@ -15,7 +28,6 @@ import {
   SyncStatusInfo,
 } from '../types/app';
 
-const LOCAL_STORAGE_KEY = 'flipclock_state_v1';
 const MIN_COMMIT_SECONDS = 5;
 
 export function getDateKey(date: Date = new Date()): string {
@@ -168,6 +180,8 @@ export function useFlipClockEngine(performanceMode: PerformanceMode = 'balanced'
   cycleCountRef.current = cycleCount;
   const customTimerMinutesRef = useRef(customTimerMinutes);
   customTimerMinutesRef.current = customTimerMinutes;
+  const displaySecondsRef = useRef(displaySeconds);
+  displaySecondsRef.current = displaySeconds;
   const draftRef = useRef<ActiveSessionDraft | null>(activeSessionDraft);
   draftRef.current = activeSessionDraft;
   const sessionNoteRef = useRef<string>(sessionNote);
@@ -292,12 +306,12 @@ export function useFlipClockEngine(performanceMode: PerformanceMode = 'balanced'
   }, []);
 
   const syncNow = useCallback(async (): Promise<boolean> => {
-    if (!window.flipClockAPI || syncInFlightRef.current) return false;
+    if (syncInFlightRef.current) return false;
     syncInFlightRef.current = true;
     setSyncing(true);
     setSyncError(null);
     try {
-      const res = await window.flipClockAPI.runSync(payloadRef.current);
+      const res = await runSync(payloadRef.current);
       if (res.ok && res.mergedState && typeof res.mergedState === 'object') {
         applyHydratedState(res.mergedState as Partial<PersistedState>, false);
         setSyncInfo((prev) => ({
@@ -320,7 +334,6 @@ export function useFlipClockEngine(performanceMode: PerformanceMode = 'balanced'
   }, [applyHydratedState]);
 
   const scheduleAutoSync = useCallback(() => {
-    if (!window.flipClockAPI) return;
     if (!syncInfoRef.current.connected || !syncInfoRef.current.autoSync) return;
     window.setTimeout(() => {
       syncNow().catch(() => {});
@@ -363,23 +376,13 @@ export function useFlipClockEngine(performanceMode: PerformanceMode = 'balanced'
     let cancelled = false;
 
     async function load() {
-      let raw: unknown = null;
-      if (window.flipClockAPI) {
-        const [loadedState, loadedSync] = await Promise.all([
-          window.flipClockAPI.loadState(),
-          window.flipClockAPI.getSyncConfig(),
-        ]);
-        raw = loadedState;
-        if (!cancelled && loadedSync) {
-          setSyncInfo(loadedSync);
-        }
-      } else {
-        try {
-          const item = localStorage.getItem(LOCAL_STORAGE_KEY);
-          if (item) raw = JSON.parse(item);
-        } catch {
-          raw = null;
-        }
+      const [raw, loadedSync] = await Promise.all([
+        loadPersistedState().catch(() => null),
+        getSyncConfig().catch(() => null),
+      ]);
+
+      if (!cancelled && loadedSync) {
+        setSyncInfo(loadedSync);
       }
 
       if (!cancelled && raw && typeof raw === 'object') {
@@ -412,15 +415,7 @@ export function useFlipClockEngine(performanceMode: PerformanceMode = 'balanced'
     const payload = buildPersistedPayload();
 
     const timer = window.setTimeout(() => {
-      if (window.flipClockAPI) {
-        window.flipClockAPI.saveState(payload).catch(() => {});
-      } else {
-        try {
-          localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(payload));
-        } catch {
-          // ignore storage quota errors
-        }
-      }
+      savePersistedState(payload).catch(() => {});
     }, 350);
 
     return () => window.clearTimeout(timer);
@@ -460,71 +455,117 @@ export function useFlipClockEngine(performanceMode: PerformanceMode = 'balanced'
     };
   }, []);
 
-  const handlePhaseComplete = useCallback(() => {
-    const preset = activePresetRef.current;
-    const currentPhase = phaseRef.current;
-    const currentCycle = cycleCountRef.current;
+  const getPhaseCompleteNotification = useCallback(
+    (preset: PresetConfig, currentPhase: PomodoroPhase, currentCycle: number) => {
+      if (preset.mode === 'pomodoro') {
+        let nextPhase: PomodoroPhase = 'focus';
+        if (currentPhase === 'focus') {
+          nextPhase = currentCycle >= preset.cyclesBeforeLongBreak ? 'longBreak' : 'shortBreak';
+        }
+        return {
+          title: `${preset.name} — ${getPhaseLabel('pomodoro', currentPhase)} concluído!`,
+          body: `Próxima etapa: ${getPhaseLabel('pomodoro', nextPhase)}.`,
+        };
+      }
+      return {
+        title: `${preset.name} finalizado!`,
+        body: 'O tempo configurado chegou a 00:00.',
+      };
+    },
+    []
+  );
 
-    if (settingsRef.current.soundEnabled) {
-      soundEngine.playPhaseComplete();
-    }
+  const handlePhaseComplete = useCallback(
+    (alreadyNotifiedInBackground = false) => {
+      const preset = activePresetRef.current;
+      const currentPhase = phaseRef.current;
+      const currentCycle = cycleCountRef.current;
 
-    if (preset.mode === 'pomodoro') {
-      if (currentPhase === 'focus') {
-        commitActiveSession(true);
+      cancelScheduledPhaseNotification().catch(() => {});
+
+      if (settingsRef.current.soundEnabled && !alreadyNotifiedInBackground) {
+        soundEngine.playPhaseComplete();
       }
 
-      let nextPhase: PomodoroPhase = 'focus';
-      let nextCycle = currentCycle;
+      const notif = getPhaseCompleteNotification(preset, currentPhase, currentCycle);
 
-      if (currentPhase === 'focus') {
-        if (currentCycle >= preset.cyclesBeforeLongBreak) {
-          nextPhase = 'longBreak';
+      if (preset.mode === 'pomodoro') {
+        if (currentPhase === 'focus') {
+          commitActiveSession(true);
+        }
+
+        let nextPhase: PomodoroPhase = 'focus';
+        let nextCycle = currentCycle;
+
+        if (currentPhase === 'focus') {
+          if (currentCycle >= preset.cyclesBeforeLongBreak) {
+            nextPhase = 'longBreak';
+          } else {
+            nextPhase = 'shortBreak';
+          }
         } else {
-          nextPhase = 'shortBreak';
+          nextPhase = 'focus';
+          nextCycle = currentPhase === 'longBreak' ? 1 : currentCycle + 1;
+        }
+
+        if (!alreadyNotifiedInBackground) {
+          notifyNow(notif.title, notif.body).catch(() => {});
+        }
+
+        const nextDuration = getPhaseDurationSeconds(
+          preset,
+          nextPhase,
+          customTimerMinutesRef.current
+        );
+        setPhase(nextPhase);
+        setCycleCount(nextCycle);
+        displaySecondsRef.current = nextDuration;
+        setDisplaySeconds(nextDuration);
+        if (!settingsRef.current.autoStartNextPhase) {
+          setIsRunning(false);
         }
       } else {
-        nextPhase = 'focus';
-        nextCycle = currentPhase === 'longBreak' ? 1 : currentCycle + 1;
-      }
-
-      const nextLabel = getPhaseLabel('pomodoro', nextPhase);
-      window.flipClockAPI?.notify(
-        `${preset.name} — ${getPhaseLabel('pomodoro', currentPhase)} concluído!`,
-        `Próxima etapa: ${nextLabel}.`
-      );
-
-      setPhase(nextPhase);
-      setCycleCount(nextCycle);
-      setDisplaySeconds(
-        getPhaseDurationSeconds(preset, nextPhase, customTimerMinutesRef.current)
-      );
-      if (!settingsRef.current.autoStartNextPhase) {
+        commitActiveSession(true);
+        if (!alreadyNotifiedInBackground) {
+          notifyNow(notif.title, notif.body).catch(() => {});
+        }
         setIsRunning(false);
       }
-    } else {
-      commitActiveSession(true);
-      window.flipClockAPI?.notify(
-        `${preset.name} finalizado!`,
-        'O tempo configurado chegou a 00:00.'
-      );
-      setIsRunning(false);
-    }
-  }, [commitActiveSession]);
+    },
+    [commitActiveSession, getPhaseCompleteNotification]
+  );
 
-  // Accurate main timer loop
+  // Accurate main timer loop (wall-clock resilient for mobile backgrounding)
   useEffect(() => {
-    if (!isRunning) return;
+    if (!isRunning) {
+      cancelScheduledPhaseNotification().catch(() => {});
+      return;
+    }
 
-    lastTickRef.current = performance.now();
+    lastTickRef.current = Date.now();
     fractionalAccRef.current = 0;
+
+    // Schedule native mobile notification so alerts still fire while locked/backgrounded
+    if (isNativeMobile() && activePresetRef.current.mode !== 'stopwatch') {
+      const remainingSec = displaySecondsRef.current;
+      if (remainingSec > 0) {
+        const notif = getPhaseCompleteNotification(
+          activePresetRef.current,
+          phaseRef.current,
+          cycleCountRef.current
+        );
+        schedulePhaseNotification(notif.title, notif.body, Date.now() + remainingSec * 1000).catch(
+          () => {}
+        );
+      }
+    }
 
     const tickIntervalMs =
       performanceMode === 'ultra' ? 1000 : performanceMode === 'balanced' ? 500 : 200;
 
-    const interval = window.setInterval(() => {
-      const now = performance.now();
-      const deltaSec = (now - lastTickRef.current) / 1000;
+    const reconcileTick = () => {
+      const now = Date.now();
+      const deltaSec = Math.max(0, (now - lastTickRef.current) / 1000);
       lastTickRef.current = now;
       fractionalAccRef.current += deltaSec;
 
@@ -533,65 +574,85 @@ export function useFlipClockEngine(performanceMode: PerformanceMode = 'balanced'
       fractionalAccRef.current -= wholeSeconds;
 
       const preset = activePresetRef.current;
+      const isCountdown = preset.mode !== 'stopwatch';
+      const prevDisplay = displaySecondsRef.current;
+      const creditedSeconds = isCountdown
+        ? Math.min(wholeSeconds, prevDisplay)
+        : wholeSeconds;
       const isFocusOrTracking =
         preset.mode !== 'pomodoro' || phaseRef.current === 'focus';
 
-      if (isFocusOrTracking) {
+      if (isFocusOrTracking && creditedSeconds > 0) {
         const cleanNote = sessionNoteRef.current.trim() || undefined;
         setActiveSessionDraft((prev) => {
           if (!prev || prev.groupId !== activeGroupIdRef.current || prev.mode !== preset.mode) {
             return {
               groupId: activeGroupIdRef.current,
               mode: preset.mode,
-              startedAt: Date.now() - wholeSeconds * 1000,
-              elapsedSeconds: wholeSeconds,
+              startedAt: now - creditedSeconds * 1000,
+              elapsedSeconds: creditedSeconds,
               note: cleanNote,
             };
           }
           return {
             ...prev,
-            elapsedSeconds: prev.elapsedSeconds + wholeSeconds,
+            elapsedSeconds: prev.elapsedSeconds + creditedSeconds,
             note: cleanNote,
           };
         });
       }
 
-      const playFlipIfEnabled = (prevSec: number, nextSec: number, isCountdown: boolean) => {
+      const playFlipIfEnabled = (prevSec: number, nextSec: number, countdown: boolean) => {
         if (!settingsRef.current.soundEnabled || !settingsRef.current.flipSoundEnabled) {
           return;
         }
+        if (wholeSeconds > 3) return;
         if (settingsRef.current.showSeconds) {
           soundEngine.playFlipTick();
         } else {
-          const prevMin = isCountdown ? Math.ceil(prevSec / 60) : Math.floor(prevSec / 60);
-          const nextMin = isCountdown ? Math.ceil(nextSec / 60) : Math.floor(nextSec / 60);
+          const prevMin = countdown ? Math.ceil(prevSec / 60) : Math.floor(prevSec / 60);
+          const nextMin = countdown ? Math.ceil(nextSec / 60) : Math.floor(nextSec / 60);
           if (prevMin !== nextMin) {
             soundEngine.playFlipTick();
           }
         }
       };
 
-      if (preset.mode === 'stopwatch') {
-        setDisplaySeconds((prev) => {
-          const next = prev + wholeSeconds;
-          playFlipIfEnabled(prev, next, false);
-          return next;
-        });
+      if (!isCountdown) {
+        const next = prevDisplay + wholeSeconds;
+        displaySecondsRef.current = next;
+        setDisplaySeconds(next);
+        playFlipIfEnabled(prevDisplay, next, false);
       } else {
-        setDisplaySeconds((prev) => {
-          const next = Math.max(0, prev - wholeSeconds);
-          playFlipIfEnabled(prev, next, true);
-          if (next <= 0) {
-            window.setTimeout(handlePhaseComplete, 0);
-            return 0;
-          }
-          return next;
-        });
+        const next = Math.max(0, prevDisplay - wholeSeconds);
+        const overshootSec = wholeSeconds - prevDisplay;
+        displaySecondsRef.current = next;
+        setDisplaySeconds(next);
+        playFlipIfEnabled(prevDisplay, next, true);
+        if (prevDisplay > 0 && next <= 0) {
+          const notifiedInBg = isNativeMobile() && overshootSec > 2;
+          window.setTimeout(() => handlePhaseComplete(notifiedInBg), 0);
+        }
       }
-    }, tickIntervalMs);
+    };
 
-    return () => window.clearInterval(interval);
-  }, [isRunning, handlePhaseComplete, performanceMode]);
+    const interval = window.setInterval(reconcileTick, tickIntervalMs);
+    const unsubResume = subscribeAppResume(reconcileTick);
+
+    return () => {
+      window.clearInterval(interval);
+      unsubResume();
+      cancelScheduledPhaseNotification().catch(() => {});
+    };
+  }, [
+    isRunning,
+    activePreset.id,
+    phase,
+    cycleCount,
+    handlePhaseComplete,
+    getPhaseCompleteNotification,
+    performanceMode,
+  ]);
 
   const toggleRun = useCallback(() => {
     setIsRunning((prev) => {
@@ -851,12 +912,8 @@ export function useFlipClockEngine(performanceMode: PerformanceMode = 'balanced'
   // Sync config actions
   const connectGitHubSync = useCallback(
     async (token: string, gistId?: string): Promise<boolean> => {
-      if (!window.flipClockAPI) {
-        setSyncError('Sincronização disponível apenas no app desktop.');
-        return false;
-      }
       setSyncError(null);
-      const updated = await window.flipClockAPI.saveSyncConfig({
+      const updated = await saveSyncConfig({
         token,
         gistId: gistId?.trim() ? gistId.trim() : null,
       });
@@ -868,14 +925,12 @@ export function useFlipClockEngine(performanceMode: PerformanceMode = 'balanced'
   );
 
   const toggleAutoSync = useCallback(async (enabled: boolean) => {
-    if (!window.flipClockAPI) return;
-    const updated = await window.flipClockAPI.saveSyncConfig({ autoSync: enabled });
+    const updated = await saveSyncConfig({ autoSync: enabled });
     setSyncInfo(updated);
   }, []);
 
   const disconnectGitHubSync = useCallback(async () => {
-    if (!window.flipClockAPI) return;
-    const cleared = await window.flipClockAPI.clearSyncConfig();
+    const cleared = await clearSyncConfig();
     setSyncInfo(cleared);
     setSyncError(null);
   }, []);

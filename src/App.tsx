@@ -1,10 +1,17 @@
 import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
-import { Check, ChevronDown, Minus, Pencil, Pin, PinOff, Plus, X } from 'lucide-react';
+import { Check, ChevronDown, Minus, Moon, Pencil, Pin, PinOff, Plus, Sun, X } from 'lucide-react';
 import { AmbientPanel } from './components/AmbientPanel';
 import { ControlDock } from './components/ControlDock';
 import { PresetsPanel } from './components/PresetsPanel';
 import { ThemesPanel } from './components/ThemesPanel';
 import { getPhaseLabel, useFlipClockEngine } from './hooks/useFlipClockEngine';
+import {
+  initMobileChrome,
+  isDesktop,
+  isNativeMobile,
+  setKeepAwake,
+  subscribeBackButton,
+} from './platform';
 import { resolveTheme } from './themes/registry';
 import { ActivePanel, PerformanceMode } from './types/app';
 
@@ -13,6 +20,7 @@ const StatsOverlay = lazy(() =>
 );
 
 const LOCAL_PERF_KEY = 'flipclock_perf_mode_v1';
+const LOCAL_AWAKE_KEY = 'flipclock_keep_awake_v1';
 
 function readLocalPerfMode(): PerformanceMode {
   try {
@@ -24,10 +32,25 @@ function readLocalPerfMode(): PerformanceMode {
   return 'balanced';
 }
 
+function readLocalKeepAwake(): boolean {
+  try {
+    const raw = window.localStorage.getItem(LOCAL_AWAKE_KEY);
+    if (raw === '0') return false;
+    if (raw === '1') return true;
+  } catch {
+    // ignore
+  }
+  return isNativeMobile();
+}
+
 export const App: React.FC = () => {
+  const desktop = isDesktop();
+  const nativeMobile = isNativeMobile();
+
   const [performanceMode, setPerformanceMode] = useState<PerformanceMode>(readLocalPerfMode);
   const [bootPerformanceMode, setBootPerformanceMode] = useState<PerformanceMode>(performanceMode);
   const [isWindowIdle, setIsWindowIdle] = useState<boolean>(false);
+  const [keepAwake, setKeepAwakeState] = useState<boolean>(readLocalKeepAwake);
 
   const engine = useFlipClockEngine(performanceMode);
   const [dockExpanded, setDockExpanded] = useState(false);
@@ -41,6 +64,7 @@ export const App: React.FC = () => {
   const ThemeComponent = activeTheme.Component;
 
   useEffect(() => {
+    initMobileChrome().catch(() => {});
     window.flipClockAPI?.getAlwaysOnTop().then(setAlwaysOnTop).catch(() => {});
     window.flipClockAPI
       ?.getPerformanceInfo()
@@ -50,6 +74,50 @@ export const App: React.FC = () => {
       })
       .catch(() => {});
   }, []);
+
+  // Keep screen awake on mobile when desk-clock mode is enabled
+  useEffect(() => {
+    if (desktop) return;
+    setKeepAwake(keepAwake && !isWindowIdle).catch(() => {});
+    return () => {
+      setKeepAwake(false).catch(() => {});
+    };
+  }, [desktop, keepAwake, isWindowIdle]);
+
+  // Handle Android hardware/gesture back button gracefully
+  useEffect(() => {
+    return subscribeBackButton(() => {
+      if (noteEditing) {
+        setNoteEditing(false);
+        return true;
+      }
+      if (groupMenuOpen) {
+        setGroupMenuOpen(false);
+        return true;
+      }
+      if (activePanel !== 'none') {
+        setActivePanel('none');
+        return true;
+      }
+      if (dockExpanded) {
+        setDockExpanded(false);
+        return true;
+      }
+      return false;
+    });
+  }, [noteEditing, groupMenuOpen, activePanel, dockExpanded]);
+
+  const handleToggleKeepAwake = () => {
+    setKeepAwakeState((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem(LOCAL_AWAKE_KEY, next ? '1' : '0');
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
 
   // Track window focus/visibility so animations pause automatically while gaming or unfocused
   useEffect(() => {
@@ -91,16 +159,16 @@ export const App: React.FC = () => {
     Boolean(window.flipClockAPI) &&
     (performanceMode === 'ultra') !== (bootPerformanceMode === 'ultra');
 
-  // Close group popover on outside click
+  // Close group popover on outside click/tap
   useEffect(() => {
     if (!groupMenuOpen) return;
-    const onMouseDown = (e: MouseEvent) => {
+    const onPointerDown = (e: PointerEvent) => {
       if (groupMenuRef.current && !groupMenuRef.current.contains(e.target as Node)) {
         setGroupMenuOpen(false);
       }
     };
-    window.addEventListener('mousedown', onMouseDown);
-    return () => window.removeEventListener('mousedown', onMouseDown);
+    window.addEventListener('pointerdown', onPointerDown);
+    return () => window.removeEventListener('pointerdown', onPointerDown);
   }, [groupMenuOpen]);
 
   useEffect(() => {
@@ -179,6 +247,7 @@ export const App: React.FC = () => {
         data-tint={engine.settings.glassTint}
         data-perf={performanceMode}
         data-idle={isWindowIdle ? 'true' : 'false'}
+        data-platform={desktop ? 'desktop' : nativeMobile ? 'mobile' : 'web'}
       >
         {/* Organic refracted liquid light background layers */}
         <div className="liquid-ambient" aria-hidden="true">
@@ -306,35 +375,49 @@ export const App: React.FC = () => {
           </div>
 
           <div className="window-controls">
-            <button
-              type="button"
-              className={`win-glass-btn ${alwaysOnTop ? 'is-pinned' : ''}`}
-              onClick={handleTogglePin}
-              title={alwaysOnTop ? 'Desafixar do topo' : 'Manter sempre no topo'}
-              aria-label="Sempre no topo"
-            >
-              {alwaysOnTop ? <Pin size={13} /> : <PinOff size={13} />}
-            </button>
+            {desktop ? (
+              <>
+                <button
+                  type="button"
+                  className={`win-glass-btn ${alwaysOnTop ? 'is-pinned' : ''}`}
+                  onClick={handleTogglePin}
+                  title={alwaysOnTop ? 'Desafixar do topo' : 'Manter sempre no topo'}
+                  aria-label="Sempre no topo"
+                >
+                  {alwaysOnTop ? <Pin size={13} /> : <PinOff size={13} />}
+                </button>
 
-            <button
-              type="button"
-              className="win-glass-btn"
-              onClick={() => window.flipClockAPI?.minimize()}
-              title="Minimizar"
-              aria-label="Minimizar"
-            >
-              <Minus size={13} />
-            </button>
+                <button
+                  type="button"
+                  className="win-glass-btn"
+                  onClick={() => window.flipClockAPI?.minimize()}
+                  title="Minimizar"
+                  aria-label="Minimizar"
+                >
+                  <Minus size={13} />
+                </button>
 
-            <button
-              type="button"
-              className="win-glass-btn win-glass-btn--close"
-              onClick={() => window.flipClockAPI?.close()}
-              title="Fechar"
-              aria-label="Fechar"
-            >
-              <X size={13} />
-            </button>
+                <button
+                  type="button"
+                  className="win-glass-btn win-glass-btn--close"
+                  onClick={() => window.flipClockAPI?.close()}
+                  title="Fechar"
+                  aria-label="Fechar"
+                >
+                  <X size={13} />
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                className={`win-glass-btn ${keepAwake ? 'is-pinned' : ''}`}
+                onClick={handleToggleKeepAwake}
+                title={keepAwake ? 'Tela sempre acesa (ativo)' : 'Permitir bloqueio de tela'}
+                aria-label="Manter tela acesa"
+              >
+                {keepAwake ? <Sun size={13} /> : <Moon size={13} />}
+              </button>
+            )}
           </div>
         </header>
 

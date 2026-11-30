@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { GROUP_COLOR_PALETTE } from '../data/defaults';
 import { formatDurationShort, getDateKey } from '../hooks/useFlipClockEngine';
+import { importJsonFilePlatform } from '../platform';
 import { FocusGroup, FocusSession, PersistedState, StatsPeriod, SyncStatusInfo } from '../types/app';
 import { buildCsvReport, buildMarkdownReport, saveTextReport } from '../utils/reportExport';
 import { SyncSheet } from './SyncSheet';
@@ -140,13 +141,13 @@ export const StatsOverlay: React.FC<StatsOverlayProps> = ({
 
   useEffect(() => {
     if (!exportMenuOpen) return;
-    const onMouseDown = (e: MouseEvent) => {
+    const onPointerDown = (e: PointerEvent) => {
       if (exportMenuRef.current && !exportMenuRef.current.contains(e.target as Node)) {
         setExportMenuOpen(false);
       }
     };
-    window.addEventListener('mousedown', onMouseDown);
-    return () => window.removeEventListener('mousedown', onMouseDown);
+    window.addEventListener('pointerdown', onPointerDown);
+    return () => window.removeEventListener('pointerdown', onPointerDown);
   }, [exportMenuOpen]);
 
   const groupMap = useMemo(() => {
@@ -664,8 +665,7 @@ export const StatsOverlay: React.FC<StatsOverlayProps> = ({
 
   const handleImportJson = async () => {
     setExportMenuOpen(false);
-    if (!window.flipClockAPI) return;
-    const res = await window.flipClockAPI.importJsonFile();
+    const res = await importJsonFilePlatform();
     if (res.ok && res.data && typeof res.data === 'object') {
       onImportBackup(res.data as Partial<PersistedState>);
       showToast('Backup importado e mesclado!');

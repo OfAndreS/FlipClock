@@ -2567,3 +2567,266 @@ body,
   padding: 3px 9px !important;
   font-size: 10.5px !important;
 }
+
+/* =========================================================
+   MOBILE / ANDROID RESPONSIVE, SAFE-AREA & TOUCH POLISH
+   ========================================================= */
+button,
+input,
+.lg-clock-stage {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+.liquid-shell[data-platform='mobile'] {
+  border: none;
+  box-shadow: none;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
+}
+
+.liquid-shell[data-platform='mobile'] .window-bar,
+.liquid-shell[data-platform='mobile'] .stats-overlay-header {
+  -webkit-app-region: initial;
+}
+
+.liquid-shell[data-platform='mobile'] .stats-overlay {
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
+}
+
+.glass-drawer,
+.stats-scroll-body,
+.sessions-list {
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Narrow mobile portrait screens (Android phones) */
+@media (max-width: 640px) {
+  .window-bar {
+    padding: 10px 12px 4px;
+    gap: 6px;
+  }
+
+  .top-left-pills {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .status-glass-pill,
+  .group-glass-pill {
+    max-width: 100%;
+    padding: 6px 10px;
+    font-size: 11.5px;
+  }
+
+  .status-glass-pill span:last-child,
+  .group-glass-pill span:nth-child(2) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 150px;
+  }
+
+  .win-glass-btn {
+    width: 32px;
+    height: 32px;
+  }
+
+  .quick-note-trigger {
+    width: 32px;
+    height: 32px;
+  }
+
+  .quick-note-input {
+    width: 135px;
+    height: 30px;
+    font-size: 12px;
+  }
+
+  .clock-main {
+    padding: 6px 10px 12px;
+    gap: 16px;
+  }
+
+  .lg-theme {
+    padding: 4px 6px 2px;
+  }
+
+  .lg-clock-stage {
+    padding: 10px 12px;
+    border-radius: 20px;
+    gap: 6px;
+    max-width: 100%;
+  }
+
+  .lg-clock-stage--six {
+    padding: 8px 8px;
+    gap: 4px;
+  }
+
+  .lg-digit-group {
+    gap: 5px;
+  }
+
+  .lg-clock-stage--six .lg-digit-group {
+    gap: 3px;
+  }
+
+  .lg-colon {
+    gap: 10px;
+    padding: 0 1px;
+  }
+
+  .lg-colon span {
+    width: 5px;
+    height: 5px;
+  }
+
+  .flip-digit {
+    --digit-w: clamp(50px, 18.5vw, 84px);
+    --digit-h: clamp(74px, 26vw, 122px);
+    --digit-font: clamp(40px, 14.5vw, 72px);
+    --digit-radius: 14px;
+  }
+
+  .flip-digit--compact {
+    --digit-w: clamp(34px, 12.6vw, 56px);
+    --digit-h: clamp(52px, 18.2vw, 82px);
+    --digit-font: clamp(27px, 10vw, 46px);
+    --digit-radius: 11px;
+  }
+
+  .clock-main--with-drawer .flip-digit {
+    --digit-w: clamp(40px, 14.5vw, 66px);
+    --digit-h: clamp(58px, 20.5vw, 94px);
+    --digit-font: clamp(32px, 11.5vw, 54px);
+  }
+
+  .clock-main--with-drawer .flip-digit--compact {
+    --digit-w: clamp(30px, 11vw, 48px);
+    --digit-h: clamp(46px, 15.8vw, 70px);
+    --digit-font: clamp(23px, 8.5vw, 38px);
+  }
+
+  .glass-orb-trigger {
+    width: 50px;
+    height: 50px;
+  }
+
+  .glass-dock {
+    max-width: calc(100vw - 20px);
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px;
+    padding: 6px 8px;
+    border-radius: 24px;
+  }
+
+  .glass-circle-btn {
+    width: 38px;
+    height: 38px;
+  }
+
+  .dock-divider {
+    display: none;
+  }
+
+  .glass-drawer {
+    margin: 0 10px 10px;
+    padding: 12px 13px;
+    border-radius: 18px;
+  }
+
+  .stats-overlay-header {
+    padding: 10px 12px 8px;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .stats-header-left {
+    gap: 8px;
+  }
+
+  .stats-scroll-body {
+    padding: 12px 12px 20px;
+  }
+
+  .stats-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .stats-viz-grid,
+  .stats-bottom-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .donut-layout {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .donut-svg-wrap {
+    margin: 0 auto;
+  }
+
+  .sync-inputs-row {
+    flex-direction: column;
+  }
+
+  .sync-token-input,
+  .sync-gist-input {
+    width: 100%;
+    min-width: 0;
+  }
+}
+
+/* Mobile landscape desk-clock mode (short viewport height) */
+@media (max-height: 460px) and (pointer: coarse) {
+  .window-bar {
+    padding: 6px 14px 2px;
+  }
+
+  .clock-main {
+    padding: 2px 12px 6px;
+    gap: 8px;
+  }
+
+  .lg-theme {
+    gap: 8px;
+  }
+
+  .lg-clock-stage {
+    padding: 8px 14px;
+  }
+
+  .flip-digit {
+    --digit-w: clamp(58px, min(16vw, 34vh), 124px);
+    --digit-h: clamp(82px, min(22vw, 48vh), 170px);
+    --digit-font: clamp(46px, min(13vw, 28vh), 102px);
+  }
+
+  .flip-digit--compact {
+    --digit-w: clamp(44px, min(12vw, 28vh), 94px);
+    --digit-h: clamp(64px, min(17vw, 40vh), 132px);
+    --digit-font: clamp(34px, min(9.5vw, 23vh), 76px);
+  }
+
+  .dock-container {
+    min-height: 38px;
+  }
+
+  .glass-orb-trigger {
+    width: 38px;
+    height: 38px;
+  }
+
+  .glass-circle-btn {
+    width: 34px;
+    height: 34px;
+  }
+}
