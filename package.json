@@ -3,7 +3,7 @@
   "version": "2.1.0",
   "description": "FlipClock — Minimalist 3D Flip Timer, Pomodoro & Analytics app with Liquid Glass UI and GitHub Gist Sync",
   "main": "dist-electron/main.cjs",
-  "author": "Andre",
+  "author": "Andre <OfAndreS@users.noreply.github.com>",
   "license": "MIT",
   "scripts": {
     "dev": "vite",
@@ -12,8 +12,8 @@
     "build:renderer": "tsc -p tsconfig.json --noEmit && vite build",
     "build": "npm run build:renderer && npm run build:electron",
     "start": "npm run build && electron . --gtk-version=3 --ozone-platform-hint=auto",
-    "dist:linux": "npm run build && electron-builder --linux AppImage deb",
-    "dist:win": "npm run build && electron-builder --win nsis portable",
+    "dist:linux": "npm run build && electron-builder --linux AppImage deb --publish never",
+    "dist:win": "npm run build && electron-builder --win nsis portable --publish never",
     "cap:sync": "npm run build:renderer && npx cap sync android",
     "android:icons": "node scripts/generate-android-icons.mjs",
     "android:open": "npx cap open android",
@@ -55,7 +55,9 @@
     "files": [
       "dist/**/*",
       "dist-electron/**/*",
-      "assets/**/*"
+      "assets/**/*",
+      "!node_modules/@capacitor/**/*",
+      "!node_modules/@capacitor-community/**/*"
     ],
     "linux": {
       "category": "Utility",
