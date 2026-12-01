@@ -6,8 +6,11 @@ DESKTOP_DIR="${HOME}/.local/share/applications"
 ICON_PATH="${APP_DIR}/assets/icon.png"
 ELECTRON_BIN="${APP_DIR}/node_modules/electron/dist/electron"
 
-if [ ! -d "${APP_DIR}/node_modules" ]; then
-  echo "Instalando dependências..."
+if [ ! -d "${APP_DIR}/node_modules" ] || \
+   [ ! -f "${APP_DIR}/node_modules/.package-lock.json" ] || \
+   [ "${APP_DIR}/package.json" -nt "${APP_DIR}/node_modules/.package-lock.json" ] || \
+   { [ -f "${APP_DIR}/package-lock.json" ] && [ "${APP_DIR}/package-lock.json" -nt "${APP_DIR}/node_modules/.package-lock.json" ]; }; then
+  echo "Instalando/atualizando dependências..."
   (cd "${APP_DIR}" && npm install)
 fi
 
