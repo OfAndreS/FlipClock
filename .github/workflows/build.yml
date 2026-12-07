@@ -3,48 +3,124 @@ name: Build FlipClock (Linux, Windows & Android)
 on:
   workflow_dispatch:
   push:
+    branches:
+      - 'v3-flutter'
     tags:
       - 'v*'
 
 jobs:
-  build:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: ubuntu-latest
-            script: npm run dist:linux
-            artifact: FlipClock-Linux
-          - os: windows-latest
-            script: npm run dist:win
-            artifact: FlipClock-Windows
-
-    runs-on: ${{ matrix.os }}
+  build-linux:
+    runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v5
+      - name: Install Linux Desktop build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
         with:
-          node-version: 22
-          cache: npm
+          flutter-version: '3.50.2'
+          channel: 'stable'
+          cache: true
 
-      - name: Install dependencies
-        run: npm ci
+      - name: Get dependencies, analyze & test
+        run: |
+          flutter pub get
+          flutter analyze
+          flutter test
 
-      - name: Build packages
-        run: ${{ matrix.script }}
+      - name: Build Linux release
+        run: flutter build linux --release
 
-      - name: Upload installers
+      - name: Package Linux (.deb & portable .tar.gz)
+        run: |
+          mkdir -p release
+          VERSION=$(grep '^version:' pubspec.yaml | awk '{print $2}' | cut -d+ -f1)
+
+          # Portable tarball
+          tar -czf "release/FlipClock-${VERSION}-linux-x64.tar.gz" -C build/linux/x64/release/bundle .
+
+          # Debian/Ubuntu/Zorin .deb package
+          PKG_DIR="build/deb/flipclock_${VERSION}_amd64"
+          mkdir -p "${PKG_DIR}/DEBIAN" \
+                   "${PKG_DIR}/opt/flipclock" \
+                   "${PKG_DIR}/usr/local/bin" \
+                   "${PKG_DIR}/usr/share/applications" \
+                   "${PKG_DIR}/usr/share/icons/hicolor/512x512/apps"
+
+          cp -r build/linux/x64/release/bundle/* "${PKG_DIR}/opt/flipclock/"
+          cp assets/icon.png "${PKG_DIR}/usr/share/icons/hicolor/512x512/apps/flipclock.png"
+          ln -sf /opt/flipclock/flipclock "${PKG_DIR}/usr/local/bin/flipclock"
+
+          cat > "${PKG_DIR}/DEBIAN/control" <<EOF
+          Package: flipclock
+          Version: ${VERSION}
+          Section: utils
+          Priority: optional
+          Architecture: amd64
+          Maintainer: Andre <andre@flipclock.local>
+          Depends: libgtk-3-0, liblzma5
+          Description: Cronometro e Timer 3D Flip Clock em Liquid Glass (Flutter)
+          EOF
+
+          cat > "${PKG_DIR}/usr/share/applications/flipclock.desktop" <<EOF
+          [Desktop Entry]
+          Name=FlipClock
+          Comment=Cronômetro e Timer 3D Flip Clock em Liquid Glass
+          Exec=/opt/flipclock/flipclock
+          Icon=flipclock
+          Terminal=false
+          Type=Application
+          Categories=Utility;Office;
+          StartupWMClass=com.andre.flipclock
+          EOF
+
+          dpkg-deb --build --root-owner-group "${PKG_DIR}" "release/FlipClock-${VERSION}-linux-x64.deb"
+
+      - name: Upload Linux packages
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.artifact }}
+          name: FlipClock-Linux
           path: |
-            release/*.AppImage
             release/*.deb
-            release/*.exe
+            release/*.tar.gz
+
+  build-windows:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.2'
+          channel: 'stable'
+          cache: true
+
+      - name: Get dependencies & build Windows release
+        run: |
+          flutter pub get
+          flutter build windows --release
+
+      - name: Package Windows portable ZIP
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path release | Out-Null
+          $versionLine = (Select-String -Path pubspec.yaml -Pattern '^version:\s*([^\+\s]+)').Matches[0].Groups[1].Value
+          Compress-Archive -Path "build\windows\x64\runner\Release\*" -DestinationPath "release\FlipClock-$versionLine-windows-x64.zip" -Force
+
+      - name: Upload Windows package
+        uses: actions/upload-artifact@v4
+        with:
+          name: FlipClock-Windows
+          path: release/*.zip
 
   build-android:
     runs-on: ubuntu-latest
@@ -53,25 +129,21 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v5
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v5
-        with:
-          node-version: 22
-          cache: npm
-
       - name: Setup Java 21
         uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
 
-      - name: Install dependencies
-        run: npm ci
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.2'
+          channel: 'stable'
+          cache: true
 
-      - name: Build web bundle & sync Capacitor Android
-        run: |
-          npm run build:renderer
-          npx cap sync android
+      - name: Get dependencies
+        run: flutter pub get
 
       - name: Build Android APK
         env:
@@ -80,17 +152,13 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          chmod +x android/gradlew
           mkdir -p release
           if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
             echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$GITHUB_WORKSPACE/android/release-keystore.jks"
             export ANDROID_KEYSTORE_PATH="$GITHUB_WORKSPACE/android/release-keystore.jks"
-            (cd android && ./gradlew assembleRelease)
-            cp android/app/build/outputs/apk/release/app-release.apk release/FlipClock-Android.apk
-          else
-            (cd android && ./gradlew assembleDebug)
-            cp android/app/build/outputs/apk/debug/app-debug.apk release/FlipClock-Android.apk
           fi
+          flutter build apk --release
+          cp build/app/outputs/flutter-apk/app-release.apk release/FlipClock-Android.apk
 
       - name: Upload Android APK
         uses: actions/upload-artifact@v4
