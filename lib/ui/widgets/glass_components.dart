@@ -106,6 +106,7 @@ class _WindowTopBarState extends State<WindowTopBar> {
           maxLength: 80,
           onChanged: widget.onChangeSessionNote,
           onSubmitted: (_) => setState(() => _noteEditing = false),
+          onTapOutside: (_) => _noteFocus.unfocus(),
           style: const TextStyle(
             fontSize: 11.5,
             color: Color.fromRGBO(246, 249, 255, 0.94),
@@ -198,11 +199,13 @@ class _WindowTopBarState extends State<WindowTopBar> {
         children: [
           // Left status, group switcher & quick session note pills
           Expanded(
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
                   _GlassPillButton(
                     onTap: widget.onTapStatus,
                     tooltip: 'Trocar modo ou preset',
@@ -365,6 +368,7 @@ class _WindowTopBarState extends State<WindowTopBar> {
                 ],
               ),
             ),
+            ),
           ),
 
           const SizedBox(width: 8),
@@ -417,7 +421,14 @@ class _WindowTopBarState extends State<WindowTopBar> {
     );
 
     if (widget.isDesktop) {
-      return DragToMoveArea(child: barContent);
+      return Stack(
+        children: [
+          Positioned.fill(
+            child: DragToMoveArea(child: const SizedBox.expand()),
+          ),
+          barContent,
+        ],
+      );
     }
     return barContent;
   }
@@ -686,6 +697,7 @@ class _MobileSessionNotePillState extends State<MobileSessionNotePill> {
             textAlign: TextAlign.center,
             onChanged: widget.onChanged,
             onSubmitted: (_) => setState(() => _editing = false),
+            onTapOutside: (_) => _focus.unfocus(),
             style: const TextStyle(
               fontSize: 12,
               color: Color.fromRGBO(246, 249, 255, 0.94),

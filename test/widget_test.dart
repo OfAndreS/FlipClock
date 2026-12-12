@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -175,6 +176,9 @@ void main() {
     final local = {
       'updatedAt': 1000,
       'activeGroupId': 'group-work',
+      'presets': [
+        {'id': 'custom-keep', 'name': 'Custom Keep', 'mode': 'pomodoro'},
+      ],
       'groups': [
         {'id': 'group-work', 'name': 'Trabalho', 'color': '#63a8ff'},
         {'id': 'group-old', 'name': 'Antigo', 'color': '#4ee0a6'},
@@ -189,6 +193,7 @@ void main() {
           'durationSeconds': 600,
           'dateKey': '2026-12-07',
           'completedCycle': true,
+          'note': 'Nota antiga local',
         },
         {
           'id': 's-deleted-remotely',
@@ -203,17 +208,33 @@ void main() {
       ],
       'deletedSessionIds': <String>[],
       'deletedGroupIds': <String>[],
+      'deletedPresetIds': ['custom-deleted'],
       'settings': {'glassTint': 'obsidian', 'showSeconds': false},
     };
 
     final remote = {
       'updatedAt': 2000,
       'activeGroupId': 'group-study',
+      'presets': [
+        {'id': 'custom-keep', 'name': 'Custom Keep v2', 'mode': 'pomodoro'},
+        {'id': 'custom-deleted', 'name': 'Deleted Preset', 'mode': 'timer'},
+      ],
       'groups': [
         {'id': 'group-work', 'name': 'Trabalho Pro', 'color': '#63a8ff'},
         {'id': 'group-study', 'name': 'Estudo', 'color': '#a77dff'},
       ],
       'sessions': [
+        {
+          'id': 's-local',
+          'groupId': 'group-work',
+          'mode': 'pomodoro',
+          'startedAt': 900,
+          'endedAt': 1500,
+          'durationSeconds': 600,
+          'dateKey': '2026-12-07',
+          'completedCycle': true,
+          'note': 'Nota editada no remoto',
+        },
         {
           'id': 's-remote',
           'groupId': 'group-study',
@@ -227,14 +248,23 @@ void main() {
       ],
       'deletedSessionIds': ['s-deleted-remotely'],
       'deletedGroupIds': ['group-old'],
+      'deletedPresetIds': <String>[],
       'settings': {'glassTint': 'aurora', 'showSeconds': true},
     };
 
     final merged = GistSyncService.mergeStates(local, remote);
     final sessions = (merged['sessions'] as List).cast<Map<String, dynamic>>();
     final groups = (merged['groups'] as List).cast<Map<String, dynamic>>();
+    final presets = (merged['presets'] as List).cast<Map<String, dynamic>>();
 
     expect(sessions.map((s) => s['id']).toList(), ['s-remote', 's-local']);
+    expect(
+      sessions.firstWhere((s) => s['id'] == 's-local')['note'],
+      'Nota editada no remoto',
+    );
+    expect(presets.map((p) => p['id']).toList(), ['custom-keep']);
+    expect(presets.first['name'], 'Custom Keep v2');
+    expect(merged['deletedPresetIds'], contains('custom-deleted'));
     expect(groups.map((g) => g['id']).toSet(), {'group-work', 'group-study'});
     expect(
       groups.firstWhere((g) => g['id'] == 'group-work')['name'],
@@ -512,5 +542,139 @@ void main() {
     tester.view.physicalSize = const Size(780, 360);
     await tester.pump(const Duration(milliseconds: 100));
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Keyboard shortcuts are disabled while typing in TextFields and resume afterwards', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(920, 660);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    await tester.pumpWidget(const FlipClockApp());
+    await tester.pump(const Duration(milliseconds: 50));
+
+    // Expand dock so we can observe Play/Pause tooltip state
+    await tester.tap(find.byTooltip('Abrir controles'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 260));
+    expect(find.byTooltip('Iniciar (Espaço)'), findsOneWidget);
+
+    // 1. Inline session note TextField in WindowTopBar (next to Group pill)
+    // Must respond immediately without DragToMoveArea's 300ms double-tap delay
+    final noteBtn = find.byTooltip('Adicionar nota rápida à sessão');
+    expect(noteBtn, findsOneWidget);
+    await tester.tap(noteBtn);
+    await tester.pump();
+    await tester.pump();
+    expect(find.byType(TextField), findsOneWidget);
+
+    // Pressing Space or R while focused in TextField must NOT toggle/reset the clock
+    await tester.sendKeyEvent(LogicalKeyboardKey.space);
+    await tester.pump();
+    expect(find.byTooltip('Iniciar (Espaço)'), findsOneWidget);
+    expect(find.byTooltip('Pausar (Espaço)'), findsNothing);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyR);
+    await tester.pump();
+    expect(find.byTooltip('Iniciar (Espaço)'), findsOneWidget);
+
+    // Pressing Escape while typing should exit the note field without collapsing the dock
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 260));
+    expect(find.byType(TextField), findsNothing);
+    expect(find.byTooltip('Iniciar (Espaço)'), findsOneWidget);
+
+    // After exiting TextField, Space shortcut must work again
+    await tester.sendKeyEvent(LogicalKeyboardKey.space);
+    await tester.pump();
+    expect(find.byTooltip('Pausar (Espaço)'), findsOneWidget);
+
+    // Pause again via Space
+    await tester.sendKeyEvent(LogicalKeyboardKey.space);
+    await tester.pump();
+    expect(find.byTooltip('Iniciar (Espaço)'), findsOneWidget);
+
+    // 2. New preset TextField inside Presets drawer
+    await tester.tap(find.byTooltip('Modos e Presets'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 260));
+    await tester.tap(find.text('Novo'));
+    await tester.pump();
+
+    final presetNameField = find.widgetWithText(TextField, 'Nome do preset...');
+    expect(presetNameField, findsOneWidget);
+    await tester.tap(presetNameField);
+    await tester.pump();
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.space);
+    await tester.pump();
+    expect(find.byTooltip('Iniciar (Espaço)'), findsOneWidget);
+    expect(find.byTooltip('Pausar (Espaço)'), findsNothing);
+
+    // Escape unfocuses the field first instead of closing the Presets drawer
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+    expect(find.text('Modos'), findsOneWidget);
+
+    // Second Escape closes the Presets drawer
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 260));
+    expect(find.text('Modos'), findsNothing);
+
+    // 3. StatsOverlay group creation TextField
+    await tester.tap(find.byTooltip('Estatísticas e Grupos'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 280));
+    expect(find.text('Estatísticas'), findsOneWidget);
+
+    await tester.tap(find.text('Grupo'));
+    await tester.pump();
+    expect(find.byType(TextField), findsOneWidget);
+
+    // Pressing Space / R while typing a group name must not toggle clock
+    await tester.sendKeyEvent(LogicalKeyboardKey.space);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyR);
+    await tester.pump();
+
+    // Pressing Escape while typing a new group name must unfocus instead of closing StatsOverlay
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 280));
+    expect(find.text('Estatísticas'), findsOneWidget);
+
+    // Second Escape closes StatsOverlay back to clock
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 280));
+    expect(find.text('Estatísticas'), findsNothing);
+    expect(find.byTooltip('Iniciar (Espaço)'), findsOneWidget);
+  });
+
+  test('FlipClockEngine records preset tombstones and safely handles flush/dispose', () async {
+    final engine = FlipClockEngine();
+
+    engine.addCustomPreset(
+      name: 'Temp Preset',
+      mode: TimerMode.timer,
+      focusMinutes: 12,
+      shortBreakMinutes: 0,
+      longBreakMinutes: 0,
+      cyclesBeforeLongBreak: 1,
+    );
+    final customId = engine.activePreset.id;
+    engine.deleteCustomPreset(customId);
+    expect(engine.deletedPresetIds, contains(customId));
+    expect(
+      engine.buildPersistedPayload()['deletedPresetIds'],
+      contains(customId),
+    );
+
+    await engine.flushActiveSession();
+    engine.dispose();
+    // Calling notifyListeners after dispose must be a safe no-op
+    expect(() => engine.notifyListeners(), returnsNormally);
   });
 }

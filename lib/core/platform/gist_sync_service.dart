@@ -181,18 +181,27 @@ class GistSyncService implements GistSyncBackend {
         ...(remote['deletedGroupIds'] as List).whereType<String>(),
     };
 
-    // Merge sessions by ID, respecting tombstones
+    final deletedPresetSet = <String>{
+      if (local['deletedPresetIds'] is List)
+        ...(local['deletedPresetIds'] as List).whereType<String>(),
+      if (remote['deletedPresetIds'] is List)
+        ...(remote['deletedPresetIds'] as List).whereType<String>(),
+    };
+
+    // Merge sessions by ID, respecting tombstones and newer-wins edits (e.g. notes)
     final sessionMap = <String, Map<String, dynamic>>{};
-    if (remote['sessions'] is List) {
-      for (final s in (remote['sessions'] as List).whereType<Map<String, dynamic>>()) {
+    final primarySessions = remoteNewer ? remote['sessions'] : local['sessions'];
+    final secondarySessions = remoteNewer ? local['sessions'] : remote['sessions'];
+    if (secondarySessions is List) {
+      for (final s in secondarySessions.whereType<Map<String, dynamic>>()) {
         final id = s['id'];
         if (id is String && id.isNotEmpty && !deletedSessionSet.contains(id)) {
           sessionMap[id] = s;
         }
       }
     }
-    if (local['sessions'] is List) {
-      for (final s in (local['sessions'] as List).whereType<Map<String, dynamic>>()) {
+    if (primarySessions is List) {
+      for (final s in primarySessions.whereType<Map<String, dynamic>>()) {
         final id = s['id'];
         if (id is String && id.isNotEmpty && !deletedSessionSet.contains(id)) {
           sessionMap[id] = s;
@@ -228,18 +237,24 @@ class GistSyncService implements GistSyncBackend {
     }
     final mergedGroups = groupMap.values.toList();
 
-    // Merge presets by ID
+    // Merge presets by ID, respecting tombstones and newer-wins edits
     final presetMap = <String, Map<String, dynamic>>{};
-    if (remote['presets'] is List) {
-      for (final p in (remote['presets'] as List).whereType<Map<String, dynamic>>()) {
+    final primaryPresets = remoteNewer ? remote['presets'] : local['presets'];
+    final secondaryPresets = remoteNewer ? local['presets'] : remote['presets'];
+    if (secondaryPresets is List) {
+      for (final p in secondaryPresets.whereType<Map<String, dynamic>>()) {
         final id = p['id'];
-        if (id is String && id.isNotEmpty) presetMap[id] = p;
+        if (id is String && id.isNotEmpty && !deletedPresetSet.contains(id)) {
+          presetMap[id] = p;
+        }
       }
     }
-    if (local['presets'] is List) {
-      for (final p in (local['presets'] as List).whereType<Map<String, dynamic>>()) {
+    if (primaryPresets is List) {
+      for (final p in primaryPresets.whereType<Map<String, dynamic>>()) {
         final id = p['id'];
-        if (id is String && id.isNotEmpty) presetMap[id] = p;
+        if (id is String && id.isNotEmpty && !deletedPresetSet.contains(id)) {
+          presetMap[id] = p;
+        }
       }
     }
 
@@ -252,6 +267,7 @@ class GistSyncService implements GistSyncBackend {
 
     final deletedSessionsList = deletedSessionSet.toList();
     final deletedGroupsList = deletedGroupSet.toList();
+    final deletedPresetsList = deletedPresetSet.toList();
 
     return {
       'presets': presetMap.values.toList(),
@@ -272,6 +288,9 @@ class GistSyncService implements GistSyncBackend {
       'deletedGroupIds': deletedGroupsList.length > 200
           ? deletedGroupsList.sublist(deletedGroupsList.length - 200)
           : deletedGroupsList,
+      'deletedPresetIds': deletedPresetsList.length > 200
+          ? deletedPresetsList.sublist(deletedPresetsList.length - 200)
+          : deletedPresetsList,
       'settings': remoteNewer
           ? {...localSettings, ...remoteSettings}
           : {...remoteSettings, ...localSettings},

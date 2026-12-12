@@ -64,7 +64,9 @@ class FlipClockEngine extends ChangeNotifier {
   List<FocusSession> _sessions = [];
   List<String> _deletedSessionIds = [];
   List<String> _deletedGroupIds = [];
+  List<String> _deletedPresetIds = [];
   int _updatedAt = DateTime.now().millisecondsSinceEpoch;
+  bool _disposed = false;
 
   String _activePresetId = builtInPresets.first.id;
   int _customTimerMinutes = 10;
@@ -121,7 +123,14 @@ class FlipClockEngine extends ChangeNotifier {
 
   List<String> get deletedSessionIds => List.unmodifiable(_deletedSessionIds);
   List<String> get deletedGroupIds => List.unmodifiable(_deletedGroupIds);
+  List<String> get deletedPresetIds => List.unmodifiable(_deletedPresetIds);
   int get updatedAt => _updatedAt;
+
+  @override
+  void notifyListeners() {
+    if (_disposed) return;
+    super.notifyListeners();
+  }
 
   SyncStatusInfo get syncInfo => _syncInfo;
   bool get syncing => _syncing;
@@ -316,7 +325,34 @@ class FlipClockEngine extends ChangeNotifier {
     }
   }
 
-  void _commitActiveSession({bool completedCycle = false, bool persist = true}) {
+  void _creditElapsedSinceLastTick() {
+    if (!_isRunning) return;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    if (isCountdown && _targetEndMs != null) {
+      final remainingMs = math.max(0, _targetEndMs! - now);
+      final next = (remainingMs / 1000).ceil();
+      final delta = math.max(0, _displaySeconds - next);
+      if (delta > 0) {
+        _creditFocusSeconds(delta, now);
+        _displaySeconds = next;
+      }
+    } else if (_stopwatchOriginMs != null) {
+      final next = math.max(0, (now - _stopwatchOriginMs!) ~/ 1000);
+      final delta = math.max(0, next - _displaySeconds);
+      if (delta > 0) {
+        _creditFocusSeconds(delta, now);
+        _displaySeconds = next;
+      }
+    }
+  }
+
+  Future<void> _commitActiveSession({
+    bool completedCycle = false,
+    bool persist = true,
+  }) async {
+    if (!completedCycle) {
+      _creditElapsedSinceLastTick();
+    }
     final draft = _activeSessionDraft;
     if (draft == null) return;
     _activeSessionDraft = null;
@@ -341,8 +377,8 @@ class FlipClockEngine extends ChangeNotifier {
     _sessions = _sanitizeSessions([newSession, ..._sessions]);
     _touchUpdatedAt();
     if (persist) {
-      _persistState();
       _scheduleAutoSync();
+      await _persistState();
     }
   }
 
@@ -440,6 +476,7 @@ class FlipClockEngine extends ChangeNotifier {
       'sessions': _sessions.map((s) => s.toJson()).toList(),
       'deletedSessionIds': _deletedSessionIds,
       'deletedGroupIds': _deletedGroupIds,
+      'deletedPresetIds': _deletedPresetIds,
       'updatedAt': _updatedAt,
       'settings': _settings.toJson(),
     };
@@ -536,6 +573,13 @@ class FlipClockEngine extends ChangeNotifier {
           : rawIds;
     }
 
+    if (map['deletedPresetIds'] is List) {
+      final rawIds = (map['deletedPresetIds'] as List).whereType<String>().toList();
+      _deletedPresetIds = rawIds.length > 200
+          ? rawIds.sublist(rawIds.length - 200)
+          : rawIds;
+    }
+
     if (map['updatedAt'] is num) {
       _updatedAt = (map['updatedAt'] as num).toInt();
     }
@@ -564,7 +608,9 @@ class FlipClockEngine extends ChangeNotifier {
         _applyHydratedState(map, resetDisplay: true);
       }
 
+      if (_disposed) return;
       _syncInfo = await _gistSync.getConfig();
+      if (_disposed) return;
       _syncAmbientAndForeground();
       notifyListeners();
 
@@ -586,15 +632,17 @@ class FlipClockEngine extends ChangeNotifier {
   }
 
   void _scheduleAutoSync() {
-    if (!_syncInfo.connected || !_syncInfo.autoSync) return;
+    if (_disposed || !_syncInfo.connected || !_syncInfo.autoSync) return;
     _autoSyncTimer?.cancel();
     _autoSyncTimer = Timer(const Duration(milliseconds: 1200), () {
-      unawaited(syncNow());
+      if (!_disposed) {
+        unawaited(syncNow());
+      }
     });
   }
 
   Future<bool> syncNow() async {
-    if (_syncInFlight) return false;
+    if (_disposed || _syncInFlight) return false;
     _syncInFlight = true;
     _syncing = true;
     _syncError = null;
@@ -602,6 +650,7 @@ class FlipClockEngine extends ChangeNotifier {
 
     try {
       final res = await _gistSync.runSync(buildPersistedPayload());
+      if (_disposed) return false;
       if (res.ok && res.mergedState != null) {
         _applyHydratedState(res.mergedState!, resetDisplay: false);
         _syncInfo = _syncInfo.copyWith(
@@ -703,11 +752,8 @@ class FlipClockEngine extends ChangeNotifier {
 
   /// Flushes any active focus session draft (>= 5s) to disk immediately.
   /// Called before closing the desktop window so progress is never lost.
-  void flushActiveSession() {
-    if (_isRunning) {
-      _syncClock(notifyIfUnchanged: false);
-    }
-    _commitActiveSession(completedCycle: false);
+  Future<void> flushActiveSession() async {
+    await _commitActiveSession(completedCycle: false);
   }
 
   void toggleRun() {
@@ -857,6 +903,7 @@ class FlipClockEngine extends ChangeNotifier {
     _syncAmbientAndForeground();
     _touchUpdatedAt();
     _persistState();
+    _scheduleAutoSync();
     notifyListeners();
   }
 
@@ -876,6 +923,7 @@ class FlipClockEngine extends ChangeNotifier {
     }
     _touchUpdatedAt();
     _persistState();
+    _scheduleAutoSync();
     notifyListeners();
   }
 
@@ -924,6 +972,7 @@ class FlipClockEngine extends ChangeNotifier {
     _syncAmbientAndForeground();
     _touchUpdatedAt();
     _persistState();
+    _scheduleAutoSync();
     notifyListeners();
   }
 
@@ -945,8 +994,15 @@ class FlipClockEngine extends ChangeNotifier {
       _notifications.cancelScheduledPhaseEnd();
       _syncAmbientAndForeground();
     }
+    _deletedPresetIds = [..._deletedPresetIds, presetId];
+    if (_deletedPresetIds.length > 200) {
+      _deletedPresetIds = _deletedPresetIds.sublist(
+        _deletedPresetIds.length - 200,
+      );
+    }
     _touchUpdatedAt();
     _persistState();
+    _scheduleAutoSync();
     notifyListeners();
   }
 
@@ -957,6 +1013,7 @@ class FlipClockEngine extends ChangeNotifier {
     _activeGroupId = groupId;
     _touchUpdatedAt();
     _persistState();
+    _scheduleAutoSync();
     notifyListeners();
   }
 
@@ -1055,6 +1112,7 @@ class FlipClockEngine extends ChangeNotifier {
     _settings = next;
     _touchUpdatedAt();
     _persistState();
+    _scheduleAutoSync();
     if (_isRunning) {
       _scheduleNextTick();
     }
@@ -1232,6 +1290,7 @@ class FlipClockEngine extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
     _commitActiveSession(completedCycle: false);
     _autoSyncTimer?.cancel();
     _tickTimer?.cancel();

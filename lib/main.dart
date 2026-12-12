@@ -70,7 +70,7 @@ class _FlipClockHomeState extends State<FlipClockHome>
   static const _immersiveIdleDuration = Duration(seconds: 6);
 
   late final FlipClockEngine _engine;
-  final FocusNode _keyboardFocusNode = FocusNode();
+  final FocusScopeNode _keyboardFocusScopeNode = FocusScopeNode();
 
   Window? _desktopWindow;
   ListenerId? _windowListenerId;
@@ -123,7 +123,8 @@ class _FlipClockHomeState extends State<FlipClockHome>
       _engine.isRunning &&
       _activePanel == ActivePanel.none &&
       !_dockExpanded &&
-      !_isIdle;
+      !_isIdle &&
+      !_isTextInputFocused();
 
   void _wakeChrome() {
     if (_chromeHidden && mounted) {
@@ -200,7 +201,7 @@ class _FlipClockHomeState extends State<FlipClockHome>
       case WindowOcclusionChangedEvent(:final occlusionState):
         _setIdle(occlusionState == WindowOcclusionState.occluded);
       case WindowCloseRequestedEvent():
-        _engine.flushActiveSession();
+        unawaited(_engine.flushActiveSession());
       default:
         break;
     }
@@ -221,7 +222,7 @@ class _FlipClockHomeState extends State<FlipClockHome>
     if (!_isDesktopPlatform) {
       _applyWakelock(false);
     }
-    _keyboardFocusNode.dispose();
+    _keyboardFocusScopeNode.dispose();
     _engine.dispose();
     super.dispose();
   }
@@ -269,8 +270,8 @@ class _FlipClockHomeState extends State<FlipClockHome>
     }
   }
 
-  void _closeWindow() {
-    _engine.flushActiveSession();
+  Future<void> _closeWindow() async {
+    await _engine.flushActiveSession();
     try {
       _desktopWindow?.close();
     } catch (_) {
@@ -331,25 +332,47 @@ class _FlipClockHomeState extends State<FlipClockHome>
     return false;
   }
 
+  bool _isTextInputFocused() {
+    final primaryFocus = FocusManager.instance.primaryFocus;
+    if (primaryFocus == null || primaryFocus == _keyboardFocusScopeNode) {
+      return false;
+    }
+    final ctx = primaryFocus.context;
+    if (ctx == null) return false;
+    return ctx.widget is EditableText ||
+        ctx.findAncestorWidgetOfExactType<EditableText>() != null ||
+        ctx.findAncestorWidgetOfExactType<TextField>() != null;
+  }
+
   KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
     if (event is! KeyDownEvent) return KeyEventResult.ignored;
 
-    // Do not intercept Space / R while typing in any TextField
-    final primaryFocus = FocusManager.instance.primaryFocus;
-    if (primaryFocus != null && primaryFocus != _keyboardFocusNode) {
-      final ctx = primaryFocus.context;
-      if (ctx != null && ctx.widget is EditableText) {
-        return KeyEventResult.ignored;
+    // Do not intercept keyboard shortcuts while typing in any TextField / EditableText
+    if (_isTextInputFocused()) {
+      _wakeChrome();
+      if (event.logicalKey == LogicalKeyboardKey.escape) {
+        FocusManager.instance.primaryFocus?.unfocus();
+        _keyboardFocusScopeNode.requestFocus();
+        return KeyEventResult.handled;
       }
+      return KeyEventResult.ignored;
     }
 
-    if (event.logicalKey == LogicalKeyboardKey.space &&
+    final hardware = HardwareKeyboard.instance;
+    final hasModifier =
+        hardware.isControlPressed ||
+        hardware.isMetaPressed ||
+        hardware.isAltPressed;
+
+    if (!hasModifier &&
+        event.logicalKey == LogicalKeyboardKey.space &&
         _activePanel != ActivePanel.stats) {
       _wakeChrome();
       _engine.toggleRun();
       return KeyEventResult.handled;
     }
-    if (event.logicalKey == LogicalKeyboardKey.keyR &&
+    if (!hasModifier &&
+        event.logicalKey == LogicalKeyboardKey.keyR &&
         _activePanel != ActivePanel.stats) {
       _wakeChrome();
       _engine.reset();
@@ -416,8 +439,8 @@ class _FlipClockHomeState extends State<FlipClockHome>
           _handleBackNavigation();
         }
       },
-      child: Focus(
-        focusNode: _keyboardFocusNode,
+      child: FocusScope(
+        node: _keyboardFocusScopeNode,
         autofocus: true,
         onKeyEvent: _handleKeyEvent,
         child: Scaffold(

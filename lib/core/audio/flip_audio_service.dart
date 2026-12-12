@@ -60,9 +60,11 @@ class NoopFlipAudioBackend implements FlipAudioBackend {
 class FlipAudioService implements FlipAudioBackend {
   FlipAudioService({this.enabled = true});
 
+  static const _initRetryCooldown = Duration(seconds: 5);
+
   final bool enabled;
   bool _disposed = false;
-  bool _initFailed = false;
+  DateTime? _lastInitFailure;
   Future<bool>? _initFuture;
 
   // Cached WAV bytes (persisted across idle deinit so re-init is instant)
@@ -88,8 +90,12 @@ class FlipAudioService implements FlipAudioBackend {
   Timer? _ambientStopTimer;
   Timer? _idleDeinitTimer;
 
+  bool get _inInitCooldown =>
+      _lastInitFailure != null &&
+      DateTime.now().difference(_lastInitFailure!) < _initRetryCooldown;
+
   Future<bool> _ensureInitialized() async {
-    if (!enabled || _disposed || _initFailed) return false;
+    if (!enabled || _disposed || _inInitCooldown) return false;
     if (SoLoud.instance.isInitialized) return true;
     if (_initFuture != null) return _initFuture!;
 
@@ -101,9 +107,10 @@ class FlipAudioService implements FlipAudioBackend {
           channels: Channels.stereo,
           lowLatency: true,
         );
+        _lastInitFailure = null;
         return true;
       } catch (_) {
-        _initFailed = true;
+        _lastInitFailure = DateTime.now();
         return false;
       } finally {
         _initFuture = null;
@@ -170,7 +177,7 @@ class FlipAudioService implements FlipAudioBackend {
     Future<AudioSource?> Function() loader, {
     double volume = 1.0,
   }) async {
-    if (!enabled || _disposed || _initFailed) return;
+    if (!enabled || _disposed || _inInitCooldown) return;
     final src = await loader();
     if (src == null || _disposed || !SoLoud.instance.isInitialized) return;
     try {
@@ -250,7 +257,7 @@ class FlipAudioService implements FlipAudioBackend {
     required bool shouldPlay,
     required double volume,
   }) {
-    if (!enabled || _disposed || _initFailed) return;
+    if (!enabled || _disposed || _inInitCooldown) return;
     final clamped = volume.clamp(0.0, 1.0);
     final wantsSound =
         preset != AmbientPreset.off && shouldPlay && clamped > 0.005;
@@ -328,6 +335,8 @@ class FlipAudioService implements FlipAudioBackend {
     int reqId,
   ) async {
     _idleDeinitTimer?.cancel();
+    _ambientStopTimer?.cancel();
+    _ambientStopTimer = null;
     if (!await _ensureInitialized()) return;
     if (_disposed || reqId != _ambientRequestId) return;
 

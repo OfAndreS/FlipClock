@@ -601,6 +601,7 @@ class _StatsOverlayState extends State<StatsOverlay> {
         extension: 'csv',
         mimeType: 'text/csv',
       );
+      if (!mounted) return;
       if (ok) _showToast('Relatório CSV salvo!');
     } else if (action == 'md') {
       final filterLabel = _filterGroupId == 'all'
@@ -635,6 +636,7 @@ class _StatsOverlayState extends State<StatsOverlay> {
         extension: 'md',
         mimeType: 'text/markdown',
       );
+      if (!mounted) return;
       if (ok) _showToast('Relatório Markdown salvo!');
     } else if (action == 'json') {
       final jsonStr = const JsonEncoder.withIndent(
@@ -646,9 +648,11 @@ class _StatsOverlayState extends State<StatsOverlay> {
         extension: 'json',
         mimeType: 'application/json',
       );
+      if (!mounted) return;
       if (ok) _showToast('Backup JSON salvo!');
     } else if (action == 'import') {
       final res = await importJsonBackupPlatform();
+      if (!mounted) return;
       if (res.ok && res.data != null) {
         widget.onImportBackup(res.data!);
         _showToast('Backup importado e mesclado!');
